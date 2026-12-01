@@ -7,7 +7,7 @@ from app.core.errors import AppError
 from app.models import AccountStatus, Role, User
 from app.schemas.admin import SetStatusRequest, UserListItem
 from app.schemas.common import Message, make_page
-from app.services import audit_service, auth_service, notification_service
+from app.services import audit_service, auth_service, employee_service, notification_service
 
 router = APIRouter(prefix="/users", tags=["User management"])
 
@@ -72,6 +72,20 @@ def set_user_status(user_id: int, data: SetStatusRequest, request: Request, admi
         details={"from": previous.value, "to": target.value, "reason": data.reason}, request=request,
     )
     db.commit()
+    return UserListItem.model_validate(user, from_attributes=True)
+
+
+@router.post("/{user_id}/make-admin", response_model=UserListItem)
+def make_admin(user_id: int, background: BackgroundTasks, request: Request, admin: AdminUser, db: DbSession):
+    """Promote an active employee to administrator."""
+    user = employee_service.make_admin(db, _target(db, user_id), admin, background, request)
+    return UserListItem.model_validate(user, from_attributes=True)
+
+
+@router.post("/{user_id}/remove-admin", response_model=UserListItem)
+def remove_admin(user_id: int, background: BackgroundTasks, request: Request, admin: AdminUser, db: DbSession):
+    """Return an administrator to the employee role."""
+    user = employee_service.remove_admin(db, _target(db, user_id), admin, background, request)
     return UserListItem.model_validate(user, from_attributes=True)
 
 

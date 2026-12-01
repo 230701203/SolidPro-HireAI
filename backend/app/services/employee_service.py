@@ -133,3 +133,69 @@ def set_permissions(db: Session, employee: User, codes: list[str], admin: User, 
     )
     db.commit()
     return after
+
+
+def make_admin(db: Session, user: User, admin: User, background: BackgroundTasks, request: Request) -> User:
+    """Promote an active employee to administrator. Their sessions are ended so the new role is picked up at the next sign-in."""
+    if user.id == admin.id:
+        raise AppError(409, "invalid_state", "You cannot change your own role.")
+    if user.role == Role.ADMIN:
+        raise AppError(409, "invalid_state", "This account is already an administrator.")
+    if user.role != Role.EMPLOYEE:
+        raise AppError(409, "invalid_state", "Only employees can be made administrators.")
+    if user.status != AccountStatus.ACTIVE:
+        raise AppError(409, "invalid_state", "Only active, approved employees can be made administrators. Approve the registration first.")
+    user.role = Role.ADMIN
+    user.token_version += 1
+    s = get_settings()
+    notification_service.notify(
+        db, user.id, "role_changed", "You are now an administrator", f"{admin.full_name} gave you administrator access. Sign in again to see the admin menu.", "/dashboard"
+    )
+    email_service.queue_email(
+        db,
+        background,
+        to_email=user.email,
+        subject=f"You are now an administrator on {s.app_name}",
+        template="role_changed",
+        title="You now have administrator access",
+        paragraphs=[f"Hello {user.full_name},", f"{admin.full_name} made you an administrator. Administrators can manage users, permissions and system settings. Sign in again to continue."],
+        button=("Sign in", f"{s.frontend_url.rstrip('/')}/login"),
+        user_id=user.id,
+    )
+    audit_service.log_action(
+        db, "user.made_admin", actor=admin, entity_type="user", entity_id=user.id, details={"from": "employee", "to": "admin"}, request=request
+    )
+    db.commit()
+    return user
+
+
+def remove_admin(db: Session, user: User, admin: User, background: BackgroundTasks, request: Request) -> User:
+    """Return an administrator to the employee role. You cannot remove yourself, so an active administrator always remains."""
+    if user.id == admin.id:
+        raise AppError(409, "invalid_state", "You cannot remove your own administrator access.")
+    if user.role != Role.ADMIN:
+        raise AppError(409, "invalid_state", "This account is not an administrator.")
+    user.role = Role.EMPLOYEE
+    user.token_version += 1
+    if user.employee_profile is None:
+        user.employee_profile = EmployeeProfile()
+    s = get_settings()
+    notification_service.notify(
+        db, user.id, "role_changed", "Administrator access removed", "Your account is now an employee account. Sign in again to refresh your menu.", "/dashboard"
+    )
+    email_service.queue_email(
+        db,
+        background,
+        to_email=user.email,
+        subject=f"Your administrator access on {s.app_name} was removed",
+        template="role_changed",
+        title="Administrator access removed",
+        paragraphs=[f"Hello {user.full_name},", f"{admin.full_name} changed your account back to an employee account. Your recruitment permissions are unchanged. Sign in again to continue."],
+        button=("Sign in", f"{s.frontend_url.rstrip('/')}/login"),
+        user_id=user.id,
+    )
+    audit_service.log_action(
+        db, "user.removed_admin", actor=admin, entity_type="user", entity_id=user.id, details={"from": "admin", "to": "employee"}, request=request
+    )
+    db.commit()
+    return user
