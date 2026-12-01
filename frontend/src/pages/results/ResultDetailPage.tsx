@@ -28,8 +28,8 @@ function OverrideDialog({ evalId, item, onClose }: { evalId: number; item: EvalI
       <div className="space-y-4">
         {err && <Alert kind="error">{err}</Alert>}
         <p className="text-sm text-slate-600">Every change is recorded with your name, the time, the original and revised score, and your reason.</p>
-        <Field label={`Marks (0 to ${item.max_marks})`} htmlFor="ov-marks"><TextInput id="ov-marks" type="number" step="0.25" min={0} max={item.max_marks} value={marks} onChange={(e) => setMarks(e.target.value)} /></Field>
-        <Field label="Reason (required)" htmlFor="ov-reason"><Textarea id="ov-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+        <Field required label={`Marks (0 to ${item.max_marks})`} htmlFor="ov-marks"><TextInput id="ov-marks" type="number" step="0.25" min={0} max={item.max_marks} value={marks} onChange={(e) => setMarks(e.target.value)} /></Field>
+        <Field required label="Reason" htmlFor="ov-reason"><Textarea id="ov-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
       </div>
     </Modal>
   );
@@ -198,7 +198,7 @@ export default function ResultDetailPage() {
       {d && (
         <Modal open onClose={() => setDlg(null)} title={d.title}
           footer={<><Button variant="secondary" onClick={() => setDlg(null)}>Cancel</Button><Button variant={d.danger ? "danger" : "primary"} loading={act.isPending} disabled={d.required && text.trim().length < 5} onClick={() => { setErr(null); d.run(); }}>{d.confirm}</Button></>}>
-          <div className="space-y-3">{err && <Alert kind="error">{err}</Alert>}<p className="text-sm text-slate-600">{d.help}</p><Field label={d.label} htmlFor="dlg-text"><Textarea id="dlg-text" rows={3} value={text} onChange={(ev) => setText(ev.target.value)} /></Field></div>
+          <div className="space-y-3">{err && <Alert kind="error">{err}</Alert>}<p className="text-sm text-slate-600">{d.help}</p><Field required={d.required} label={d.label} htmlFor="dlg-text"><Textarea id="dlg-text" rows={3} value={text} onChange={(ev) => setText(ev.target.value)} /></Field></div>
         </Modal>
       )}
     </>

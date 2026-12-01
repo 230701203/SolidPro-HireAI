@@ -63,10 +63,10 @@ export default function QuestionEditor({ title, initial, saving, error, onSave, 
       <div className="space-y-4">
         {error && <Alert kind="error">{error}</Alert>}
         {notice && <Alert kind="info">{notice}</Alert>}
-        <Field label={rs ? "Sentence the applicant will hear and repeat" : "Question"} htmlFor="q-text"><Textarea id="q-text" rows={rs ? 2 : 3} maxLength={2000} value={d.text} onChange={(e) => set("text", e.target.value)} /></Field>
+        <Field required label={rs ? "Sentence the applicant will hear and repeat" : "Question"} htmlFor="q-text"><Textarea id="q-text" rows={rs ? 2 : 3} maxLength={2000} value={d.text} onChange={(e) => set("text", e.target.value)} /></Field>
         {!rs && (
           <fieldset className="space-y-2">
-            <legend className="mb-1 text-sm font-medium text-slate-700">Answer options (select the correct one)</legend>
+            <legend className="mb-1 text-sm font-medium text-slate-700">Answer options (select the correct one)<span aria-hidden className="ml-0.5 text-red-600">*</span></legend>
             {d.options.map((o, i) => (
               <div key={i} className="flex items-center gap-2">
                 <input type="radio" name="correct" aria-label={`Option ${i + 1} is correct`} className="size-4" checked={d.correct_index === i} onChange={() => set("correct_index", i)} />
@@ -80,7 +80,7 @@ export default function QuestionEditor({ title, initial, saving, error, onSave, 
         {!rs && <Field label="Explanation" htmlFor="q-expl"><Textarea id="q-expl" rows={2} maxLength={2000} value={d.explanation} onChange={(e) => set("explanation", e.target.value)} /></Field>}
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Difficulty" htmlFor="q-diff"><Select id="q-diff" value={d.difficulty} onChange={(e) => set("difficulty", e.target.value as Difficulty)}><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></Select></Field>
-          <Field label="Marks" htmlFor="q-marks"><TextInput id="q-marks" type="number" min={1} max={10} value={d.marks} onChange={(e) => set("marks", Math.max(1, Math.min(10, Number(e.target.value) || 1)))} /></Field>
+          <Field required label="Marks" htmlFor="q-marks"><TextInput id="q-marks" type="number" min={1} max={10} value={d.marks} onChange={(e) => set("marks", Math.max(1, Math.min(10, Number(e.target.value) || 1)))} /></Field>
           {!rs && (topicOptions
             ? <Field label="Topic" htmlFor="q-topic"><Select id="q-topic" value={d.topic} onChange={(e) => set("topic", e.target.value)}>{topicOptions.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</Select></Field>
             : <Field label="Topic" htmlFor="q-topic"><TextInput id="q-topic" maxLength={100} value={d.topic} onChange={(e) => set("topic", e.target.value)} /></Field>)}

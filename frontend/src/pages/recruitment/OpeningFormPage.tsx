@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -7,6 +7,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage, fieldErrors } from "@/services/api";
 import { Alert, Button, Card, ErrorState, Field, PageHeader, Select, Spinner, Textarea, TextInput } from "@/components/ui";
 import TagInput from "@/components/TagInput";
+import { useUnsavedChangesGuard } from "@/components/useUnsavedChangesGuard";
 import { useToast } from "@/components/Toast";
 import { EMPLOYMENT_LABELS, WORK_MODE_LABELS } from "@/utils/labels";
 import type { Assignee, Category, EmploymentType, Opening, WorkMode } from "@/types";
@@ -16,7 +17,7 @@ const schema = z.object({
   category_id: z.number("Choose a category").int().positive("Choose a category"),
   employment_type: z.enum(["full_time", "part_time", "contract", "internship"]),
   work_mode: z.enum(["onsite", "remote", "hybrid"]),
-  location: z.string().max(150),
+  location: z.string().trim().min(2, "Enter the job location (or Remote)").max(150),
   vacancies: z.number("Enter the number of vacancies").int().min(1, "At least 1").max(1000),
   deadline: z.string(),
   required_experience: z.string().max(100),
@@ -68,15 +69,17 @@ export default function OpeningFormPage() {
   const { data: people } = useQuery({ queryKey: ["assignable"], queryFn: async () => (await api.get<Assignee[]>("/job-openings/assignable-employees")).data });
   const existing = useQuery({ queryKey: ["opening", id], enabled: editing, queryFn: async () => (await api.get<Opening>(`/job-openings/${id}`)).data });
 
-  const { register, handleSubmit, control, watch, reset, setError, formState: { errors, isSubmitting } } = useForm<Form>({ resolver: zodResolver(schema), defaultValues: EMPTY });
+  const { register, handleSubmit, control, watch, reset, setError, formState: { errors, isSubmitting, isDirty } } = useForm<Form>({ resolver: zodResolver(schema), defaultValues: EMPTY });
   useEffect(() => { if (existing.data) reset(toForm(existing.data)); }, [existing.data, reset]);
 
+  const saveRef = useRef<() => Promise<boolean>>(async () => true);
+  const guard = useUnsavedChangesGuard(isDirty, () => saveRef.current());
   const categoryId = watch("category_id");
   const employment = watch("employment_type");
   const isIntern = !!cats?.find((c) => c.id === categoryId)?.is_internship || employment === "internship";
   const activeCats = cats?.filter((c) => c.is_active || c.id === existing.data?.category_id);
 
-  const onSubmit = async (v: Form) => {
+  const onSubmit = async (v: Form, stay = false): Promise<boolean> => {
     setServerError(null);
     const body = {
       ...v,
@@ -91,27 +94,31 @@ export default function OpeningFormPage() {
       void qc.invalidateQueries({ queryKey: ["openings"] });
       void qc.invalidateQueries({ queryKey: ["opening", String(data.id)] });
       toast.success(editing ? "Opening updated." : "Opening created as a draft. Publish it when it is ready.");
-      navigate(`/openings/${data.id}`);
+      if (!stay) navigate(`/openings/${data.id}`);
+      return true;
     } catch (e) {
       Object.entries(fieldErrors(e)).forEach(([k, m]) => setError(k as keyof Form, { message: m }));
       setServerError(errorMessage(e));
+      return false;
     }
   };
+  saveRef.current = async () => { let ok = false; await handleSubmit(async (v) => { ok = await onSubmit(v, true); })(); return ok; };
 
   if (editing && existing.isLoading) return <Spinner />;
   if (editing && existing.error) return <Card><ErrorState message={errorMessage(existing.error)} /></Card>;
 
   return (
     <>
+      {guard}
       <PageHeader title={editing ? "Edit opening" : "New job opening"} description="Openings stay hidden from applicants until you publish them." />
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-6">
+      <form onSubmit={handleSubmit((v) => onSubmit(v))} noValidate className="space-y-6">
         {serverError && <Alert kind="error">{serverError}</Alert>}
 
         <Card className="space-y-4 p-5">
           <h2 className="font-semibold text-slate-900">Basics</h2>
-          <Field label="Job title" htmlFor="title" error={errors.title?.message}><TextInput id="title" invalid={!!errors.title} {...register("title")} /></Field>
+          <Field required label="Job title" htmlFor="title" error={errors.title?.message}><TextInput id="title" invalid={!!errors.title} {...register("title")} /></Field>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Recruitment category" htmlFor="category_id" error={errors.category_id?.message}>
+            <Field required label="Recruitment category" htmlFor="category_id" error={errors.category_id?.message}>
               <Select id="category_id" aria-invalid={!!errors.category_id} {...register("category_id", { setValueAs: (v) => (v === "" ? NaN : Number(v)) })}>
                 <option value="">Select…</option>
                 {activeCats?.map((c) => <option key={c.id} value={c.id}>{c.name}{c.is_active ? "" : " (inactive)"}</option>)}
@@ -119,8 +126,8 @@ export default function OpeningFormPage() {
             </Field>
             <Field label="Employment type" htmlFor="employment_type"><Select id="employment_type" {...register("employment_type")}>{(Object.keys(EMPLOYMENT_LABELS) as EmploymentType[]).map((k) => <option key={k} value={k}>{EMPLOYMENT_LABELS[k]}</option>)}</Select></Field>
             <Field label="Work mode" htmlFor="work_mode"><Select id="work_mode" {...register("work_mode")}>{(Object.keys(WORK_MODE_LABELS) as WorkMode[]).map((k) => <option key={k} value={k}>{WORK_MODE_LABELS[k]}</option>)}</Select></Field>
-            <Field label="Location" htmlFor="location" error={errors.location?.message}><TextInput id="location" placeholder="e.g. Chennai" {...register("location")} /></Field>
-            <Field label="Vacancies" htmlFor="vacancies" error={errors.vacancies?.message}><TextInput id="vacancies" type="number" min={1} {...register("vacancies", { valueAsNumber: true })} /></Field>
+            <Field required label="Location" htmlFor="location" error={errors.location?.message}><TextInput id="location" placeholder="e.g. Chennai" {...register("location")} /></Field>
+            <Field required label="Vacancies" htmlFor="vacancies" error={errors.vacancies?.message}><TextInput id="vacancies" type="number" min={1} {...register("vacancies", { valueAsNumber: true })} /></Field>
             <Field label="Application deadline" htmlFor="deadline" error={errors.deadline?.message}><TextInput id="deadline" type="date" {...register("deadline")} /></Field>
             <Field label="Required experience" htmlFor="required_experience" error={errors.required_experience?.message}><TextInput id="required_experience" placeholder="e.g. 2-4 years" {...register("required_experience")} /></Field>
           </div>
@@ -128,7 +135,7 @@ export default function OpeningFormPage() {
 
         <Card className="space-y-4 p-5">
           <h2 className="font-semibold text-slate-900">Description and requirements</h2>
-          <Field label="Job description" htmlFor="description" error={errors.description?.message}><Textarea id="description" rows={5} invalid={!!errors.description} {...register("description")} /></Field>
+          <Field required label="Job description" htmlFor="description" error={errors.description?.message}><Textarea id="description" rows={5} invalid={!!errors.description} {...register("description")} /></Field>
           <Field label="Responsibilities" htmlFor="responsibilities"><Textarea id="responsibilities" rows={4} {...register("responsibilities")} /></Field>
           <Field label="Required technical skills" htmlFor="required_skills" error={errors.required_skills?.message} hint="Type a skill and press Enter. At least one is needed to publish.">
             <Controller control={control} name="required_skills" render={({ field }) => <TagInput id="required_skills" value={field.value} onChange={field.onChange} placeholder="e.g. Python, FastAPI" />} />

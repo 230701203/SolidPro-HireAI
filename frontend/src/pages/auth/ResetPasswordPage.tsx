@@ -56,12 +56,12 @@ export default function ResetPasswordPage() {
     <AuthLayout title="Choose a new password" footer={<Link to="/login" className="font-medium text-brand-700 hover:underline">Back to sign in</Link>}>
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
         {error && <Alert kind="error">{error}</Alert>}
-        <Field label="New password" htmlFor="new_password" error={isSubmitted ? errors.new_password?.message : undefined}>
+        <Field required label="New password" htmlFor="new_password" error={isSubmitted ? errors.new_password?.message : undefined}>
           <PasswordInput id="new_password" autoComplete="new-password" maxLength={LIMITS.passwordMax} aria-describedby="pw-rules" invalid={!!errors.new_password && pwValue.length > 0} {...register("new_password")} />
           <div id="pw-rules"><PasswordChecklist checks={passwordChecks(pwValue)} password={pwValue} /></div>
           <div className="mt-1 text-right"><CharCount value={pwValue} max={LIMITS.passwordMax} /></div>
         </Field>
-        <Field label="Confirm new password" htmlFor="confirm" error={confirmValue ? errors.confirm?.message : undefined}>
+        <Field required label="Confirm new password" htmlFor="confirm" error={confirmValue ? errors.confirm?.message : undefined}>
           <PasswordInput id="confirm" autoComplete="new-password" maxLength={LIMITS.passwordMax} invalid={!!errors.confirm && confirmValue.length > 0} {...register("confirm")} />
           {confirmValue && confirmValue === pwValue && <p role="status" className="mt-1 text-xs text-emerald-700">Passwords match</p>}
         </Field>

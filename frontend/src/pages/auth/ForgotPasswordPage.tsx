@@ -39,7 +39,7 @@ export default function ForgotPasswordPage() {
       ) : (
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
           {error && <Alert kind="error">{error}</Alert>}
-          <Field label="Email address" htmlFor="email" error={errors.email?.message}>
+          <Field required label="Email address" htmlFor="email" error={errors.email?.message}>
             <TextInput id="email" type="email" autoComplete="email" invalid={!!errors.email} {...register("email")} />
           </Field>
           <Button type="submit" loading={isSubmitting} className="w-full">Send reset link</Button>

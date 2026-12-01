@@ -73,11 +73,11 @@ export default function LoginPage() {
             )}
           </Alert>
         )}
-        <Field label="Email address" htmlFor="email" error={errors.email?.message}>
+        <Field required label="Email address" htmlFor="email" error={errors.email?.message}>
           <TextInput id="email" type="email" autoComplete="username" maxLength={LIMITS.emailMax} invalid={!!errors.email} {...register("email")} />
           {!errors.email && <LiveHint value={emailValue} problem={emailProblem(emailValue)} okText="Email format looks good" />}
         </Field>
-        <Field label="Password" htmlFor="password" error={errors.password?.message}>
+        <Field required label="Password" htmlFor="password" error={errors.password?.message}>
           <PasswordInput id="password" autoComplete="current-password" maxLength={LIMITS.loginPasswordMax} invalid={!!errors.password} {...register("password")} />
         </Field>
         <div className="flex items-center justify-between text-sm">

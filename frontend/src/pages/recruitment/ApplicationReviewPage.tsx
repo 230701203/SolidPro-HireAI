@@ -40,7 +40,7 @@ function ActionDialog({ kind, id, onClose }: { kind: Exclude<Dialog, null>; id: 
         {kind === "approve" && <Alert kind="info">Approval is final and the applicant is notified. AI scores never decide this: you do.</Alert>}
         {kind === "reject" && <Alert kind="warning">Rejection is final and the applicant is notified with your reason.</Alert>}
         {err && <Alert kind="error">{err}</Alert>}
-        <Field label={c.label} htmlFor="action-text"><Textarea id="action-text" rows={4} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} /></Field>
+        <Field required={c.required} label={c.label} htmlFor="action-text"><Textarea id="action-text" rows={4} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} /></Field>
       </div>
     </Modal>
   );

@@ -44,7 +44,7 @@ export default function MyApplicationDetailPage() {
             <Card className="space-y-3 p-5">
               <h2 className="font-semibold text-slate-900">The recruitment team needs more information</h2>
               {err && <Alert kind="error">{err}</Alert>}
-              <Field label="Your response" htmlFor="respond"><Textarea id="respond" rows={4} maxLength={2000} value={msg} onChange={(e) => setMsg(e.target.value)} /></Field>
+              <Field required label="Your response" htmlFor="respond"><Textarea id="respond" rows={4} maxLength={2000} value={msg} onChange={(e) => setMsg(e.target.value)} /></Field>
               <Button loading={respond.isPending} disabled={msg.trim().length < 3} onClick={() => { setErr(null); respond.mutate(); }}>Send response</Button>
             </Card>
           )}

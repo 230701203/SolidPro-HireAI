@@ -29,7 +29,7 @@ function BankDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal open onClose={onClose} title="New question bank" footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button loading={m.isPending} disabled={name.trim().length < 2} onClick={() => { setErr(null); m.mutate(); }}>Create</Button></>}>
       <div className="space-y-3">{err && <Alert kind="error">{err}</Alert>}
-        <Field label="Name" htmlFor="bank-name"><TextInput id="bank-name" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} /></Field>
+        <Field required label="Name" htmlFor="bank-name"><TextInput id="bank-name" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} /></Field>
         <Field label="Description (optional)" htmlFor="bank-desc"><Textarea id="bank-desc" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} /></Field></div>
     </Modal>
   );
