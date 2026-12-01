@@ -14,13 +14,15 @@ import { useAuth } from "@/contexts/AuthContext";
 import { formatDate, formatDateTime } from "@/utils/format";
 import type { Page, UserListItem } from "@/types";
 
-type Action = { kind: "suspended" | "deactivated" | "active" | "reset" | "unlock"; user: UserListItem } | null;
+type Action = { kind: "suspended" | "deactivated" | "active" | "reset" | "unlock" | "make_admin" | "remove_admin"; user: UserListItem } | null;
 
 const COPY: Record<NonNullable<Action>["kind"], { title: string; confirm: string; danger?: boolean; body: (n: string) => string }> = {
   suspended: { title: "Suspend account", confirm: "Suspend", danger: true, body: (n) => `${n} will be signed out immediately and cannot sign in until reactivated.` },
   deactivated: { title: "Deactivate account", confirm: "Deactivate", danger: true, body: (n) => `${n} will be signed out immediately and the account will be disabled.` },
   active: { title: "Reactivate account", confirm: "Reactivate", body: (n) => `${n} will be able to sign in again.` },
   reset: { title: "Send password reset", confirm: "Send reset link", body: (n) => `A password reset link will be emailed to ${n}. You will not see or set their password.` },
+  make_admin: { title: "Make administrator", confirm: "Make administrator", danger: true, body: (n) => `${n} will get full administrator access: managing users and their permissions, system settings, and every recruitment screen. They will be signed out and notified, and must sign in again. Only do this for people you trust.` },
+  remove_admin: { title: "Remove administrator access", confirm: "Remove admin access", danger: true, body: (n) => `${n} will go back to an employee account with the recruitment permissions they had before. They will be signed out and notified.` },
   unlock: { title: "Unlock account", confirm: "Unlock", body: (n) => `Clear the failed-login lock for ${n}.` },
 };
 
@@ -51,6 +53,8 @@ export default function UsersPage() {
     mutationFn: async (a: NonNullable<Action>) => {
       if (a.kind === "reset") return (await api.post<{ message: string }>(`/users/${a.user.id}/password-reset`)).data.message;
       if (a.kind === "unlock") return (await api.post<{ message: string }>(`/users/${a.user.id}/unlock`)).data.message;
+      if (a.kind === "make_admin") { await api.post(`/users/${a.user.id}/make-admin`); return `${a.user.full_name} is now an administrator.`; }
+      if (a.kind === "remove_admin") { await api.post(`/users/${a.user.id}/remove-admin`); return `${a.user.full_name} is no longer an administrator.`; }
       await api.patch(`/users/${a.user.id}/status`, { status: a.kind });
       return `${a.user.full_name} is now ${a.kind}.`;
     },
@@ -92,6 +96,8 @@ export default function UsersPage() {
                       if (u.status === "pending_approval") items.push({ label: "Reject registration", danger: true, onSelect: () => setEmpAction({ kind: "reject", userId: u.id }) });
                       if (u.status === "active") items.push({ label: "Permissions", onSelect: () => setEmpAction({ kind: "permissions", userId: u.id }) });
                     }
+                    if (u.role === "employee" && u.status === "active") items.push({ label: "Make administrator", onSelect: () => setAction({ kind: "make_admin", user: u }) });
+                    if (u.role === "admin" && !self) items.push({ label: "Remove admin access", danger: true, onSelect: () => setAction({ kind: "remove_admin", user: u }) });
                     let first = true;
                     const account = (it: RowMenuItem) => { items.push(first && items.length > 0 ? { ...it, separated: true } : it); first = false; };
                     if (settled && !self) account(u.status === "active" ? { label: "Suspend", danger: true, onSelect: () => setAction({ kind: "suspended", user: u }) } : { label: "Reactivate", onSelect: () => setAction({ kind: "active", user: u }) });
