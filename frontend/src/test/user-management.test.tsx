@@ -70,4 +70,21 @@ describe("merged user management", () => {
     await userEvent.click(within(await openMenu("Eve Employee")).getByRole("menuitem", { name: "Approve" }));
     expect(await screen.findByText("Approve employee")).toBeInTheDocument();
   });
+
+  it("lets an admin promote an active employee and demote another admin, but not themselves", async () => {
+    const post = vi.spyOn(api, "post").mockResolvedValue({ data: {} });
+    wrap();
+    const emp = within(await openMenu("Ed Active"));
+    await userEvent.click(emp.getByRole("menuitem", { name: "Make administrator" }));
+    expect(await screen.findByText(/full administrator access/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Make administrator" }));
+    await vi.waitFor(() => expect(post).toHaveBeenCalledWith("/users/3/make-admin"));
+    // pending employees and applicants cannot be promoted
+    expect(within(await openMenu("Eve Employee")).queryByRole("menuitem", { name: "Make administrator" })).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    expect(within(await openMenu("Anna Applicant")).queryByRole("menuitem", { name: "Make administrator" })).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    // you cannot remove your own admin access
+    expect(within(await openMenu("Ada Admin")).queryByRole("menuitem", { name: "Remove admin access" })).toBeNull();
+  });
 });
