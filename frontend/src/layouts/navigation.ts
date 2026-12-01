@@ -66,7 +66,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: "/admin/audit-logs", label: "Audit Logs", icon: ScrollText, group: "Administration" },
     { to: "/admin/email-logs", label: "Email Delivery", icon: Mail, group: "Administration" },
     { to: "/admin/settings", label: "System Settings", icon: Settings, group: "Administration" },
-    { to: "/notifications", label: "Notifications", icon: Bell },
+    
   ],
   employee: [
     { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -81,7 +81,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: "/schedules", label: "Test Schedules", icon: CalendarClock, permission: "schedule_tests", group: "Tests & Interviews" },
     { to: "/results", label: "Results", icon: Award, permission: "review_results", group: "Tests & Interviews" },
     { to: "/interviews", label: "Interviews", icon: Video, group: "Tests & Interviews" },
-    { to: "/notifications", label: "Notifications", icon: Bell },
+  
     { to: "/profile", label: "My Profile", icon: UserCog },
   ],
   applicant: [
@@ -91,7 +91,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: "/my-tests", label: "My Tests", icon: PenLine, group: "My Assessments" },
     { to: "/my-results", label: "My Results", icon: Award, group: "My Assessments" },
     { to: "/my-interviews", label: "My Interviews", icon: Video, group: "My Assessments" },
-    { to: "/notifications", label: "Notifications", icon: Bell },
+    
     { to: "/applicant/profile", label: "My Profile", icon: UserCircle, group: "Account" },
     { to: "/profile", label: "Account Settings", icon: Settings, group: "Account" },
   ],
