@@ -1,5 +1,4 @@
 import {
-  Bell,
   Briefcase,
   CalendarClock,
   Award,
