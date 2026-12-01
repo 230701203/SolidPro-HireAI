@@ -8,7 +8,7 @@ from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.rate_limit import rate_limit
 from app.models import Role
-from app.schemas.assessment import BankCreate, BankOut, ImportResult, BankQuestionIn, BankQuestionOut, BankQuestionUpdate, BankUpdate
+from app.schemas.assessment import ActiveToggle, BankCreate, BankOut, ImportResult, BankQuestionIn, BankQuestionOut, BankQuestionUpdate, BankUpdate
 from app.schemas.common import Page, make_page
 from app.services import access
 from app.services import question_bank_service as svc
@@ -42,6 +42,21 @@ def import_template(user: CurrentUser, db: DbSession):
     _manage(user, db)
     return Response(importer.template_xlsx(), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     headers={"Content-Disposition": 'attachment; filename="question-import-template.xlsx"', "Cache-Control": "no-store"})
+
+
+@router.get("/assessment-questions", response_model=Page[BankQuestionOut])
+def list_assessment_questions(user: CurrentUser, db: DbSession, skill: str | None = None, difficulty: str | None = None, active: bool | None = None,
+                              search: str | None = None, page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=100)):
+    """Questions saved from approved assessments (the 'from assessments' section of the bank)."""
+    _read(user, db)
+    items, total = svc.list_assessment_questions(db, search=search, skill=skill, difficulty=difficulty, active=active, page=page, page_size=page_size)
+    return make_page(items, total, page, page_size)
+
+
+@router.patch("/assessment-questions/{question_id}", response_model=BankQuestionOut)
+def set_assessment_question_active(question_id: int, data: ActiveToggle, request: Request, user: CurrentUser, db: DbSession):
+    _manage(user, db)
+    return svc.set_active(db, user, question_id, data.is_active, request)
 
 
 @router.post("", response_model=BankOut, status_code=201)

@@ -440,6 +440,7 @@ export interface Bank {
 export interface BankQuestion {
   id: number; bank_id: number; topic: AptitudeTopic; text: string; options: string[]; correct_index: number; explanation: string | null;
   difficulty: Difficulty; marks: number; is_active: boolean; source: string; verified_by_name: string | null; updated_at: string;
+  skill?: string | null; bank_name?: string | null; assessment_id?: number | null; assessment_title?: string | null; candidate_name?: string | null; opening_title?: string | null;
 }
 
 export interface ImportRowIssue { row: number; message: string; skipped: boolean }

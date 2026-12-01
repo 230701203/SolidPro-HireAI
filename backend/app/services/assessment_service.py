@@ -22,6 +22,7 @@ from app.ai.schemas import GENERATION_PROMPT_VERSION, AIProvider, AIProviderErro
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.models import (
+    APTITUDE_TOPICS,
     Assessment,
     AssessmentApproval,
     AssessmentQuestion,
@@ -47,6 +48,7 @@ from app.schemas.assessment import (
     AIInfo,
     ApprovalOut,
     AssessmentConfig,
+    BankAvailability,
     AssessmentDetail,
     AssessmentListItem,
     AssessmentUpdate,
@@ -58,7 +60,7 @@ from app.schemas.assessment import (
     VersionDetail,
     VersionOut,
 )
-from app.services import access, application_service, audit_service
+from app.services import access, application_service, audit_service, question_bank_service
 
 SECTION_TITLES = {SectionKind.MCQ: "MCQ", SectionKind.APTITUDE: "Aptitude", SectionKind.REPEAT_SENTENCE: "Repeat the Sentence"}
 SECTION_ORDER = [SectionKind.MCQ, SectionKind.APTITUDE, SectionKind.REPEAT_SENTENCE]
@@ -344,6 +346,45 @@ def _pick_bank(db: Session, opening_category_id: int, topics: list[str], exclude
     return picked
 
 
+def _skill_candidates(db: Session, opening_category_id: int, allowed: list[str], exclude_ids: set[int]) -> list[BankQuestion]:
+    """Active technical (non-aptitude) bank questions that fit the role's skills, from banks for this category or for all roles."""
+    rows = db.scalars(
+        select(BankQuestion).join(QuestionBank, QuestionBank.id == BankQuestion.bank_id)
+        .where(BankQuestion.is_active.is_(True), QuestionBank.is_active.is_(True), BankQuestion.topic.not_in(list(APTITUDE_TOPICS)),
+               or_(QuestionBank.category_id.is_(None), QuestionBank.category_id == opening_category_id), BankQuestion.id.not_in(exclude_ids or {-1}))
+        .order_by(BankQuestion.id)
+    ).all()
+    return [r for r in rows if (r.skill or "").strip() and _relevant(r.skill, allowed)]
+
+
+def _pick_skill_bank(db: Session, opening_category_id: int, allowed: list[str], exclude_ids: set[int], count: int, difficulty: str, seed: str) -> list[BankQuestion]:
+    rng = random.Random(seed)
+    by_skill: dict[str, list[BankQuestion]] = {}
+    for r in _skill_candidates(db, opening_category_id, allowed, exclude_ids):
+        by_skill.setdefault(r.skill.strip().lower(), []).append(r)
+    for lst in by_skill.values():
+        rng.shuffle(lst)
+        lst.sort(key=lambda x: abs(_DIFF[x.difficulty.value] - _DIFF[difficulty]))
+    skills = sorted(by_skill)
+    rng.shuffle(skills)
+    picked: list[BankQuestion] = []
+    while len(picked) < count and any(by_skill.values()):  # round-robin so one skill does not dominate
+        for k in skills:
+            if by_skill[k] and len(picked) < count:
+                picked.append(by_skill[k].pop(0))
+    return picked
+
+
+def bank_availability(db: Session, user: User, application_id: int) -> BankAvailability:
+    _need(db, user, "generate_assessments")
+    app = application_service.get_application(db, application_id)
+    access.require_opening_access(db, user, app.opening_id)
+    gi = _generation_input(db, app, difficulty="medium", count=1, avoid=[])
+    allowed = [s.lower() for s in gi.required_skills + gi.preferred_skills + gi.candidate_skills]
+    rows = _skill_candidates(db, app.opening.category_id, allowed, set())
+    return BankAvailability(matching_questions=len(rows), skills=sorted({r.skill.strip() for r in rows}, key=str.lower))
+
+
 def generate(db: Session, user: User, req: GenerateRequest, request: Request) -> Assessment:
     _need(db, user, "generate_assessments")
     app = application_service.get_application(db, req.application_id)
@@ -355,19 +396,32 @@ def generate(db: Session, user: User, req: GenerateRequest, request: Request) ->
     cfg, diff = req.config, req.difficulty.value
     provider = _provider()
     notes: list[str] = []
+    mode = cfg.question_source
     gi = _generation_input(db, app, difficulty=diff, count=cfg.mcq_count, avoid=[])
     allowed = [s.lower() for s in gi.required_skills + gi.preferred_skills + gi.candidate_skills]
+    bank_mcq: list[BankQuestion] = []
+    if mode in ("bank", "hybrid"):
+        want = cfg.mcq_count if mode == "bank" else cfg.mcq_bank_count
+        bank_mcq = _pick_skill_bank(db, app.opening.category_id, allowed, set(), want, diff, f"{app.id}:bankmcq")
+        if len(bank_mcq) < want:
+            if mode == "bank":
+                notes.append(f"The question bank only had {len(bank_mcq)} suitable question(s) for the {want} requested. Add questions manually or regenerate with the resume option.")
+            else:
+                notes.append(f"The bank had {len(bank_mcq)} of the {want} questions requested from it; the rest were generated.")
+    need_ai = 0 if mode == "bank" else cfg.mcq_count - len(bank_mcq)
+    raw_mcq: list[GeneratedMCQ] = []
     try:
-        raw_mcq = provider.generate_mcq(gi)
+        if need_ai > 0:
+            raw_mcq = provider.generate_mcq(GenerationInput(**{**gi.__dict__, "count": need_ai, "avoid_texts": [b.text for b in bank_mcq]}))
         raw_rs = provider.generate_sentences(GenerationInput(**{**gi.__dict__, "count": cfg.rs_count}))
     except AIProviderError as e:
         raise AppError(502, "ai_failed", str(e)) from e
     mcqs = [m for m in raw_mcq if _relevant(m.skill, allowed)]
     if len(raw_mcq) - len(mcqs):
         notes.append(f"{len(raw_mcq) - len(mcqs)} generated question(s) were dropped because they were about skills unrelated to this role.")
-    mcqs = mcqs[: cfg.mcq_count]
-    if len(mcqs) < cfg.mcq_count:
-        notes.append(f"Only {len(mcqs)} of {cfg.mcq_count} MCQ questions could be generated. Regenerate or add questions manually.")
+    mcqs = mcqs[: max(need_ai, 0)]
+    if mode != "bank" and len(mcqs) + len(bank_mcq) < cfg.mcq_count:
+        notes.append(f"Only {len(mcqs) + len(bank_mcq)} of {cfg.mcq_count} MCQ questions could be produced. Regenerate or add questions manually.")
     sentences = raw_rs[: cfg.rs_count]
     if len(sentences) < cfg.rs_count:
         notes.append(f"Only {len(sentences)} of {cfg.rs_count} Repeat the Sentence items could be generated.")
@@ -382,7 +436,12 @@ def generate(db: Session, user: User, req: GenerateRequest, request: Request) ->
     db.add_all(secs.values())
     db.flush()
     source = QuestionSource.TEMPLATE if provider.is_mock else QuestionSource.AI
-    for i, m in enumerate(mcqs):
+    for i, b in enumerate(bank_mcq):
+        db.add(AssessmentQuestion(assessment_id=a.id, section_id=secs[SectionKind.MCQ].id, kind=SectionKind.MCQ, position=i + 1, source=QuestionSource.BANK,
+                                  bank_question_id=b.id, text=b.text, options=list(b.options), correct_index=b.correct_index, explanation=b.explanation,
+                                  difficulty=b.difficulty, topic=b.topic, skill=b.skill, marks=cfg.mcq_marks))
+    for j, m in enumerate(mcqs):
+        i = len(bank_mcq) + j
         opts, ci = _shuffle(m.options, m.correct_index, f"{a.id}:mcq:{i}")
         db.add(AssessmentQuestion(assessment_id=a.id, section_id=secs[SectionKind.MCQ].id, kind=SectionKind.MCQ, position=i + 1, source=source, text=m.text,
                                   options=opts, correct_index=ci, explanation=m.explanation or None, difficulty=Difficulty(m.difficulty), topic=m.topic,
@@ -401,7 +460,7 @@ def generate(db: Session, user: User, req: GenerateRequest, request: Request) ->
     if provider.is_mock:
         notes.insert(0, "MOCK mode: questions come from a small curated pool or are placeholders. Set AI_PROVIDER=gemini (or anthropic) for job- and resume-specific questions.")
     _log(db, user, request, "assessment.generated", a, application_id=app.id, provider=provider.name, mock=provider.is_mock,
-         counts={"mcq": len(mcqs), "aptitude": len(picks), "repeat_sentence": len(sentences)})
+         mode=mode, counts={"mcq": len(mcqs), "mcq_from_bank": len(bank_mcq), "aptitude": len(picks), "repeat_sentence": len(sentences)})
     db.commit()
     return a
 
@@ -457,6 +516,7 @@ def update_question(db: Session, user: User, a: Assessment, qid: int, data: Ques
     _validate_final(q)
     q.edited = True
     q.status, q.reviewed_by, q.reviewed_at, q.reject_reason = QuestionStatus.PENDING, None, None, None  # an edited question must be re-approved
+    question_bank_service.retire_for_assessment_question(db, q.id)  # its bank copy returns when it is approved again
     _touch(a)
     _log(db, user, request, "assessment.question_edited", a, question_id=q.id, fields=sorted(patch))
     db.commit()
@@ -504,8 +564,9 @@ def approve_question(db: Session, user: User, a: Assessment, qid: int, request: 
     if _is_placeholder(q):
         raise AppError(409, "placeholder", "This is a placeholder. Rewrite it before approving.")
     q.status, q.reviewed_by, q.reviewed_at, q.reject_reason = QuestionStatus.APPROVED, user.id, utcnow(), None
+    saved = question_bank_service.save_from_assessment(db, a, q, user)
     _touch(a)
-    _log(db, user, request, "assessment.question_approved", a, question_id=q.id)
+    _log(db, user, request, "assessment.question_approved", a, question_id=q.id, saved_to_bank=saved is not None)
     db.commit()
     return q
 
@@ -517,6 +578,7 @@ def approve_all_questions(db: Session, user: User, a: Assessment, request: Reque
     for q in _questions(db, a):
         if q.status == QuestionStatus.PENDING and not _is_placeholder(q):
             q.status, q.reviewed_by, q.reviewed_at = QuestionStatus.APPROVED, user.id, utcnow()
+            question_bank_service.save_from_assessment(db, a, q, user)
             n += 1
     if n:
         _touch(a)
@@ -529,6 +591,7 @@ def reject_question(db: Session, user: User, a: Assessment, qid: int, reason: st
     require_edit(db, user, a)
     q = _get_q(db, a, qid)
     q.status, q.reviewed_by, q.reviewed_at, q.reject_reason = QuestionStatus.REJECTED, user.id, utcnow(), (reason or "").strip() or None
+    question_bank_service.retire_for_assessment_question(db, q.id)
     _touch(a)
     _log(db, user, request, "assessment.question_rejected", a, question_id=q.id)
     db.commit()
@@ -539,6 +602,7 @@ def delete_question(db: Session, user: User, a: Assessment, qid: int, request: R
     require_edit(db, user, a)
     q = _get_q(db, a, qid)
     section_id = q.section_id
+    question_bank_service.retire_for_assessment_question(db, q.id)
     db.delete(q)
     db.flush()
     for i, r in enumerate(db.scalars(select(AssessmentQuestion).where(AssessmentQuestion.section_id == section_id).order_by(AssessmentQuestion.position, AssessmentQuestion.id)).all()):
@@ -586,6 +650,7 @@ def regenerate_question(db: Session, user: User, a: Assessment, qid: int, reques
         q.source = QuestionSource.TEMPLATE if provider.is_mock else QuestionSource.AI
     q.edited = False
     q.status, q.reviewed_by, q.reviewed_at, q.reject_reason = QuestionStatus.PENDING, None, None, None
+    question_bank_service.retire_for_assessment_question(db, q.id)
     _touch(a)
     _log(db, user, request, "assessment.question_regenerated", a, question_id=q.id)
     db.commit()

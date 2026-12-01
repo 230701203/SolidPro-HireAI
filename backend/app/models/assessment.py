@@ -57,6 +57,7 @@ class QuestionBank(TimestampMixin, Base):
     description: Mapped[str | None] = mapped_column(Text)
     category_id: Mapped[int | None] = mapped_column(ForeignKey("job_categories.id", ondelete="SET NULL"))  # null = all roles
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    kind: Mapped[str] = mapped_column(String(12), default="general", server_default="general")  # general | assessment (auto-filled from approved assessments)
     created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
 
 
@@ -64,7 +65,7 @@ class BankQuestion(TimestampMixin, Base):
     """Reusable aptitude question with a verified answer key."""
 
     __tablename__ = "questions"
-    __table_args__ = (Index("ix_questions_bank_id", "bank_id"),)
+    __table_args__ = (Index("ix_questions_bank_id", "bank_id"), Index("ix_questions_assessment_question_id", "assessment_question_id"))
 
     id: Mapped[int] = mapped_column(primary_key=True)
     bank_id: Mapped[int] = mapped_column(ForeignKey("question_banks.id", ondelete="CASCADE"))
@@ -76,7 +77,10 @@ class BankQuestion(TimestampMixin, Base):
     difficulty: Mapped[Difficulty] = mapped_column(enum_column(Difficulty, "bank_difficulty", 10))
     marks: Mapped[int] = mapped_column(Integer, default=1)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
-    source: Mapped[str] = mapped_column(String(20), default="manual")  # manual | seed
+    source: Mapped[str] = mapped_column(String(20), default="manual")  # manual | seed | import | assessment
+    skill: Mapped[str | None] = mapped_column(String(100))
+    assessment_id: Mapped[int | None] = mapped_column(ForeignKey("assessments.id", ondelete="SET NULL"))
+    assessment_question_id: Mapped[int | None] = mapped_column(Integer)  # plain id, not an FK: avoids a circular dependency with assessment_questions.bank_question_id
     verified_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
 
