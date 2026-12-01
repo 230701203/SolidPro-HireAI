@@ -52,7 +52,7 @@ npm run dev                       # http://localhost:5173 (proxies /api to :8000
 ## Try the main flow
 1. Sign in as the admin → change the password.
 2. Open `/register`, register with an address on your company domain, open the verification link (see Mailpit at :8025, or **Admin → Email Delivery** / the API log when SMTP is not configured).
-3. Admin → **Employee Management** → Approve, tick the permissions to grant.
+3. Admin → **User Management** → open the ⋮ menu on the employee's row → Approve, tick the permissions to grant.
 4. The employee can now sign in. Registering with any other address creates an applicant.
 
 ## Tests

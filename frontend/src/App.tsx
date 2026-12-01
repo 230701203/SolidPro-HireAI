@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import AppLayout from "@/layouts/AppLayout";
 import { ProtectedRoute, PublicOnlyRoute } from "@/components/ProtectedRoute";
 import { Spinner } from "@/components/ui";
@@ -14,7 +14,6 @@ import ProfilePage from "@/pages/ProfilePage";
 import NotFoundPage from "@/pages/NotFoundPage";
 
 const DashboardPage = lazy(() => import("@/pages/DashboardPage"));
-const EmployeesPage = lazy(() => import("@/pages/admin/EmployeesPage"));
 const UsersPage = lazy(() => import("@/pages/admin/UsersPage"));
 const AuditLogsPage = lazy(() => import("@/pages/admin/AuditLogsPage"));
 const EmailLogsPage = lazy(() => import("@/pages/admin/EmailLogsPage"));
@@ -52,6 +51,14 @@ const JobDetailPage = lazy(() => import("@/pages/applicant/JobDetailPage"));
 const MyApplicationsPage = lazy(() => import("@/pages/applicant/MyApplicationsPage"));
 const MyApplicationDetailPage = lazy(() => import("@/pages/applicant/MyApplicationDetailPage"));
 
+/** The old Employee management page now lives inside User management. Keeps bookmarks and dashboard links working. */
+function EmployeesRedirect() {
+  const { search } = useLocation();
+  const p = new URLSearchParams(search);
+  p.set("role", "employee");
+  return <Navigate to={`/admin/users?${p.toString()}`} replace />;
+}
+
 export default function App() {
   return (
     <Suspense fallback={<Spinner />}>
@@ -78,7 +85,7 @@ export default function App() {
             <Route path="/notifications" element={<NotificationsPage />} />
             <Route path="/profile" element={<ProfilePage />} />
             <Route element={<ProtectedRoute roles={["admin"]} />}>
-              <Route path="/admin/employees" element={<EmployeesPage />} />
+              <Route path="/admin/employees" element={<EmployeesRedirect />} />
               <Route path="/admin/users" element={<UsersPage />} />
               <Route path="/admin/audit-logs" element={<AuditLogsPage />} />
               <Route path="/admin/email-logs" element={<EmailLogsPage />} />

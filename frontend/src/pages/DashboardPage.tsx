@@ -58,14 +58,14 @@ function AdminDashboard({ d }: { d: DashboardSummary }) {
         <div className="mb-6">
           <Alert kind="warning">
             {c.pending_employee_approvals} employee registration{c.pending_employee_approvals > 1 ? "s are" : " is"} waiting for your approval.{" "}
-            <Link to="/admin/employees" className="font-medium underline">Review now</Link>
+            <Link to="/admin/users?role=employee&status=pending_approval" className="font-medium underline">Review now</Link>
           </Alert>
         </div>
       )}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Total applicants" value={c.total_applicants} icon={Users} to="/admin/users?role=applicant" />
-        <StatCard label="Active employees" value={c.total_employees} icon={UserCheck} to="/admin/employees?status=active" />
-        <StatCard label="Pending approvals" value={c.pending_employee_approvals} icon={UserCog} tone="amber" to="/admin/employees?status=pending_approval" />
+        <StatCard label="Active employees" value={c.total_employees} icon={UserCheck} to="/admin/users?role=employee&status=active" />
+        <StatCard label="Pending approvals" value={c.pending_employee_approvals} icon={UserCog} tone="amber" to="/admin/users?role=employee&status=pending_approval" />
         <StatCard label="Suspended / deactivated" value={c.suspended_accounts} icon={ShieldCheck} tone="red" to="/admin/users?status=suspended" />
       </div>
       <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -92,7 +92,7 @@ function AdminDashboard({ d }: { d: DashboardSummary }) {
       </Card>
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <RecentList title="Newly registered applicants" people={d.recent_applicants ?? []} empty="No applicants yet." to="/admin/users?role=applicant" />
-        <RecentList title="Employee requests awaiting approval" people={d.recent_employee_requests ?? []} empty="Nothing is waiting for approval." to="/admin/employees?status=pending_approval" />
+        <RecentList title="Employee requests awaiting approval" people={d.recent_employee_requests ?? []} empty="Nothing is waiting for approval." to="/admin/users?role=employee&status=pending_approval" />
       </div>
       <p className="mt-6 text-xs text-slate-500">AI resume analysis and assessment metrics will appear here in later phases.</p>
     </>

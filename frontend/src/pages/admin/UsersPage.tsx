@@ -4,10 +4,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Search } from "lucide-react";
 import { api, errorMessage } from "@/services/api";
 import {
-  Button, Card, ConfirmDialog, EmptyState, ErrorState, PageHeader, Pagination, RoleBadge, Select, Spinner, StatusBadge,
+  Card, ConfirmDialog, EmptyState, ErrorState, PageHeader, Pagination, RoleBadge, Select, Spinner, StatusBadge,
   TableWrap, TextInput, td, th, useDebounced,
 } from "@/components/ui";
 import { useToast } from "@/components/Toast";
+import RowMenu, { type RowMenuItem } from "@/components/RowMenu";
+import EmployeeDialog, { type EmployeeDialogKind } from "@/components/EmployeeDialogs";
 import { useAuth } from "@/contexts/AuthContext";
 import { formatDate, formatDateTime } from "@/utils/format";
 import type { Page, UserListItem } from "@/types";
@@ -22,6 +24,8 @@ const COPY: Record<NonNullable<Action>["kind"], { title: string; confirm: string
   unlock: { title: "Unlock account", confirm: "Unlock", body: (n) => `Clear the failed-login lock for ${n}.` },
 };
 
+type EmployeeAction = { kind: EmployeeDialogKind; userId: number } | null;
+
 export default function UsersPage() {
   const { user: me } = useAuth();
   const [params, setParams] = useSearchParams();
@@ -31,6 +35,7 @@ export default function UsersPage() {
   const debounced = useDebounced(search);
   const [page, setPage] = useState(1);
   const [action, setAction] = useState<Action>(null);
+  const [empAction, setEmpAction] = useState<EmployeeAction>(null);
   const qc = useQueryClient();
   const toast = useToast();
   useEffect(() => setPage(1), [debounced, role, status]);
@@ -55,7 +60,7 @@ export default function UsersPage() {
 
   return (
     <>
-      <PageHeader title="All users" description="Search accounts, change their status, and start password recovery." />
+      <PageHeader title="User management" description="Every account in one place: approve employees and set their permissions, change account status, and start password recovery. Use the ⋮ menu on a row for its actions." />
       <Card>
         <div className="flex flex-wrap gap-3 border-b border-slate-200 p-4">
           <div className="relative min-w-56 flex-1">
@@ -79,25 +84,32 @@ export default function UsersPage() {
                 {data.items.map((u) => {
                   const settled = u.status === "active" || u.status === "suspended" || u.status === "deactivated";
                   const self = u.id === me?.id;
+                  const menuFor = (u: UserListItem, settled: boolean, self: boolean): RowMenuItem[] => {
+                    const items: RowMenuItem[] = [];
+                    if (u.role === "employee") {
+                      items.push({ label: "View details", onSelect: () => setEmpAction({ kind: "details", userId: u.id }) });
+                      if (u.status === "pending_approval" || u.status === "rejected") items.push({ label: "Approve", onSelect: () => setEmpAction({ kind: "approve", userId: u.id }) });
+                      if (u.status === "pending_approval") items.push({ label: "Reject registration", danger: true, onSelect: () => setEmpAction({ kind: "reject", userId: u.id }) });
+                      if (u.status === "active") items.push({ label: "Permissions", onSelect: () => setEmpAction({ kind: "permissions", userId: u.id }) });
+                    }
+                    let first = true;
+                    const account = (it: RowMenuItem) => { items.push(first && items.length > 0 ? { ...it, separated: true } : it); first = false; };
+                    if (settled && !self) account(u.status === "active" ? { label: "Suspend", danger: true, onSelect: () => setAction({ kind: "suspended", user: u }) } : { label: "Reactivate", onSelect: () => setAction({ kind: "active", user: u }) });
+                    if (settled && !self && u.status === "active") account({ label: "Deactivate", danger: true, onSelect: () => setAction({ kind: "deactivated", user: u }) });
+                    if (u.status !== "pending_email_verification" && u.status !== "rejected") account({ label: "Reset password", onSelect: () => setAction({ kind: "reset", user: u }) });
+                    account({ label: "Unlock account", onSelect: () => setAction({ kind: "unlock", user: u }) });
+                    return items;
+                  };
                   return (
                     <tr key={u.id} className="hover:bg-slate-50/60">
-                      <td className={td}><span className="block font-medium text-slate-900">{u.full_name}</span><span className="block text-xs text-slate-500">{u.email}</span></td>
+                      <td className={td}>{u.role === "employee"
+                        ? <button type="button" className="text-left" onClick={() => setEmpAction({ kind: "details", userId: u.id })}><span className="block font-medium text-slate-900 hover:underline">{u.full_name}</span><span className="block text-xs text-slate-500">{u.email}</span></button>
+                        : <><span className="block font-medium text-slate-900">{u.full_name}</span><span className="block text-xs text-slate-500">{u.email}</span></>}</td>
                       <td className={td}><RoleBadge role={u.role} /></td>
                       <td className={td}><StatusBadge status={u.status} /></td>
                       <td className={td}>{formatDate(u.created_at)}</td>
                       <td className={td}>{formatDateTime(u.last_login_at)}</td>
-                      <td className={`${td} text-right`}>
-                        <div className="flex flex-wrap justify-end gap-2">
-                          {settled && !self && (u.status === "active" ? (
-                            <Button size="sm" variant="secondary" onClick={() => setAction({ kind: "suspended", user: u })}>Suspend</Button>
-                          ) : (
-                            <Button size="sm" variant="secondary" onClick={() => setAction({ kind: "active", user: u })}>Reactivate</Button>
-                          ))}
-                          {settled && !self && u.status === "active" && <Button size="sm" variant="ghost" onClick={() => setAction({ kind: "deactivated", user: u })}>Deactivate</Button>}
-                          {u.status !== "pending_email_verification" && u.status !== "rejected" && <Button size="sm" variant="ghost" onClick={() => setAction({ kind: "reset", user: u })}>Reset password</Button>}
-                          <Button size="sm" variant="ghost" onClick={() => setAction({ kind: "unlock", user: u })}>Unlock</Button>
-                        </div>
-                      </td>
+                      <td className={`${td} text-right`}><RowMenu label={`Actions for ${u.full_name}`} items={menuFor(u, settled, self)} /></td>
                     </tr>
                   );
                 })}
@@ -107,6 +119,7 @@ export default function UsersPage() {
           </>
         )}
       </Card>
+      {empAction && <EmployeeDialog kind={empAction.kind} userId={empAction.userId} onClose={() => setEmpAction(null)} />}
       {action && (
         <ConfirmDialog
           open
