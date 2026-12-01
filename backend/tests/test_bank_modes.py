@@ -83,7 +83,8 @@ def test_bank_questions_are_not_saved_again_when_approved(admin):
     before = assessment_bank(admin)["total"]
     from tests.conftest import applicant_client
     a2 = applicant_client("two@gmail.com").post("/api/applications", json={"opening_id": o["id"]}).json()
-    admin.post(f"/api/applications/{a2['id']}/start-review"); admin.post(f"/api/applications/{a2['id']}/approve", json={})
+    admin.post(f"/api/applications/{a2['id']}/start-review")
+    admin.post(f"/api/applications/{a2['id']}/approve", json={})
     d2 = generate(admin, a2["id"], mcq_count=before, question_source="bank")
     ready(admin, d2)
     assert assessment_bank(admin)["total"] == before
