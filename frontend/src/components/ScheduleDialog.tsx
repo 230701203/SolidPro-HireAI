@@ -22,6 +22,13 @@ export default function ScheduleDialog({ applicationId, existing, durationMinute
   const [err, setErr] = useState<string | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
   const [link, setLink] = useState<string | null>(null);
+  const [tried, setTried] = useState(false);
+
+  const problems: Record<string, string> = {};
+  if (!start) problems.window_start = "Choose when the window opens";
+  if (!end) problems.window_end = "Choose when the window closes";
+  else if (start && end <= start) problems.window_end = "The window must close after it opens";
+  const shown = { ...(tried ? problems : {}), ...fields };
 
   const save = useMutation({
     mutationFn: async () => {
@@ -49,12 +56,12 @@ export default function ScheduleDialog({ applicationId, existing, durationMinute
   }
   return (
     <Modal open onClose={onClose} title={existing ? "Edit schedule" : "Schedule online assessment"}
-      footer={<><Button variant="secondary" onClick={onClose} disabled={save.isPending}>Cancel</Button><Button loading={save.isPending} onClick={() => { setErr(null); setFields({}); save.mutate(); }}>{existing ? "Save and re-invite" : "Send invitation"}</Button></>}>
+      footer={<><Button variant="secondary" onClick={onClose} disabled={save.isPending}>Cancel</Button><Button loading={save.isPending} onClick={() => { setErr(null); setFields({}); setTried(true); if (Object.keys(problems).length === 0) save.mutate(); }}>{existing ? "Save and re-invite" : "Send invitation"}</Button></>}>
       <div className="space-y-4">
         {err && <Alert kind="error">{err}</Alert>}
         <p className="text-sm text-slate-600">The applicant can start any time inside this window and then has {existing?.duration_minutes ?? durationMinutes} minutes. Times use your device's timezone.</p>
-        <Field label="Window opens" htmlFor="sch-start" error={fields.window_start}><TextInput id="sch-start" type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} /></Field>
-        <Field label="Window closes" htmlFor="sch-end" error={fields.window_end}><TextInput id="sch-end" type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} /></Field>
+        <Field required label="Window opens" htmlFor="sch-start" error={shown.window_start}><TextInput id="sch-start" type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} /></Field>
+        <Field required label="Window closes" htmlFor="sch-end" error={shown.window_end}><TextInput id="sch-end" type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} /></Field>
         <Field label="Instructions for the applicant (optional)" htmlFor="sch-ins"><Textarea id="sch-ins" rows={3} maxLength={3000} value={instructions} onChange={(e) => setInstructions(e.target.value)} /></Field>
       </div>
     </Modal>

@@ -60,17 +60,20 @@ export function Field({
   error,
   hint,
   htmlFor,
+  required,
   children,
 }: {
   label: string;
   error?: string;
   hint?: string;
   htmlFor?: string;
+  /** Marks the field as mandatory with a red asterisk. The form must also refuse to save while it is empty. */
+  required?: boolean;
   children: ReactNode;
 }) {
   return (
     <div>
-      <label htmlFor={htmlFor} className="mb-1.5 block text-sm font-medium text-slate-700">
+      <label htmlFor={htmlFor} data-required={required || undefined} className={`mb-1.5 block text-sm font-medium text-slate-700 ${required ? "after:ml-0.5 after:text-red-600 after:content-['*']" : ""}`}>
         {label}
       </label>
       {children}

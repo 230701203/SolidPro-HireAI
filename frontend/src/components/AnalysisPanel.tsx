@@ -52,8 +52,8 @@ function Override({ r, onDone }: { r: AnalysisReport; onDone: () => void }) {
         <div className="space-y-3">
           {err && <Alert kind="error">{err}</Alert>}
           <div className="grid gap-3 sm:grid-cols-[8rem_1fr]">
-            <Field label="Your score (0-100)" htmlFor="ov-score"><TextInput id="ov-score" inputMode="numeric" value={score} onChange={(e) => setScore(e.target.value.replace(/\D/g, "").slice(0, 3))} /></Field>
-            <Field label="Why are you changing it?" htmlFor="ov-note"><Textarea id="ov-note" rows={2} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
+            <Field required label="Your score (0-100)" htmlFor="ov-score"><TextInput id="ov-score" inputMode="numeric" value={score} onChange={(e) => setScore(e.target.value.replace(/\D/g, "").slice(0, 3))} /></Field>
+            <Field required label="Why are you changing it?" htmlFor="ov-note"><Textarea id="ov-note" rows={2} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
           </div>
           <div className="flex gap-2"><Button size="sm" loading={save.isPending} disabled={!valid} onClick={() => { setErr(null); save.mutate(); }}>Save</Button><Button size="sm" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button></div>
         </div>

@@ -82,26 +82,26 @@ export default function RegisterPage() {
     >
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
         {error && <Alert kind="error">{error}</Alert>}
-        <Field label="Full name" htmlFor="full_name" error={errors.full_name?.message}>
+        <Field required label="Full name" htmlFor="full_name" error={errors.full_name?.message}>
           <TextInput id="full_name" autoComplete="name" maxLength={LIMITS.nameMax} invalid={!!errors.full_name} {...register("full_name")} />
           <div className="flex justify-between gap-2">
             <div>{!errors.full_name && <LiveHint value={nameValue} problem={nameProblem(nameValue)} okText="Looks good" />}</div>
             <CharCount value={nameValue} max={LIMITS.nameMax} />
           </div>
         </Field>
-        <Field label="Email address" htmlFor="email" error={errors.email?.message}>
+        <Field required label="Email address" htmlFor="email" error={errors.email?.message}>
           <TextInput id="email" type="email" autoComplete="email" maxLength={LIMITS.emailMax} invalid={!!errors.email} {...register("email")} />
           {!errors.email && <LiveHint value={emailValue} problem={emailProblem(emailValue)} okText="Email format looks good" />}
         </Field>
         <Field label="Mobile number" htmlFor="mobile" error={errors.mobile?.message} hint="Required for applicants. Optional for company email accounts.">
           <Controller control={control} name="mobile" render={({ field }) => <MobileInput id="mobile" value={field.value ?? ""} onChange={field.onChange} invalid={!!errors.mobile} />} />
         </Field>
-        <Field label="Password" htmlFor="password" error={isSubmitted ? errors.password?.message : undefined}>
+        <Field required label="Password" htmlFor="password" error={isSubmitted ? errors.password?.message : undefined}>
           <PasswordInput id="password" autoComplete="new-password" maxLength={LIMITS.passwordMax} aria-describedby="pw-rules" invalid={!!errors.password && pwValue.length > 0} {...register("password")} />
           <div id="pw-rules"><PasswordChecklist checks={passwordChecks(pwValue, emailValue)} password={pwValue} /></div>
           <div className="mt-1 text-right"><CharCount value={pwValue} max={LIMITS.passwordMax} /></div>
         </Field>
-        <Field label="Confirm password" htmlFor="confirm" error={confirmValue ? errors.confirm?.message : undefined}>
+        <Field required label="Confirm password" htmlFor="confirm" error={confirmValue ? errors.confirm?.message : undefined}>
           <PasswordInput id="confirm" autoComplete="new-password" maxLength={LIMITS.passwordMax} invalid={!!errors.confirm && confirmValue.length > 0} {...register("confirm")} />
           {confirmValue && confirmValue === pwValue && <p role="status" className="mt-1 text-xs text-emerald-700">Passwords match</p>}
         </Field>

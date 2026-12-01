@@ -43,14 +43,14 @@ function UploadDialog({ open, onClose }: { open: boolean; onClose: () => void })
       <form id="bulk-upload-form" onSubmit={submit} className="space-y-4">
         <Alert kind="info">Screening only. Nothing here creates accounts or changes any applicant. People in a batch have not applied, so they are never notified.</Alert>
         {upload.isError && <Alert kind="error">{errorMessage(upload.error)}</Alert>}
-        <Field label="Job opening" htmlFor="bulk-opening">
+        <Field required label="Job opening" htmlFor="bulk-opening">
           <Select id="bulk-opening" value={openingId} onChange={(e) => setOpeningId(e.target.value)}>
             <option value="">Select an opening…</option>
             {openings.data?.items.map((o) => <option key={o.id} value={o.id}>{o.title}</option>)}
           </Select>
         </Field>
         <Field label="Batch name (optional)" htmlFor="bulk-name"><TextInput id="bulk-name" value={name} maxLength={150} onChange={(e) => setName(e.target.value)} placeholder="e.g. Campus drive, Nov 2026" /></Field>
-        <Field label="Resumes (PDF or DOCX)" htmlFor="bulk-files" hint={`Up to ${MAX_FILES} files per batch, 5 MB each by default.`} error={tooMany ? `Choose at most ${MAX_FILES} files.` : undefined}>
+        <Field required label="Resumes (PDF or DOCX)" htmlFor="bulk-files" hint={`Up to ${MAX_FILES} files per batch, 5 MB each by default.`} error={tooMany ? `Choose at most ${MAX_FILES} files.` : undefined}>
           <input id="bulk-files" type="file" multiple accept=".pdf,.docx" onChange={(e) => setFiles(Array.from(e.target.files ?? []))} className="block w-full text-sm" />
         </Field>
         {files.length > 0 && <p className="text-sm text-slate-600">{files.length} file(s) selected.</p>}

@@ -49,7 +49,7 @@ function CategoryDialog({ editing, onClose }: { editing: NonNullable<Editing>; o
     >
       <div className="space-y-4">
         {error && !nameError && <Alert kind="error">{error}</Alert>}
-        <Field label="Name" htmlFor="cat-name" error={nameError}><TextInput id="cat-name" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} placeholder="e.g. Python Developer" /></Field>
+        <Field required label="Name" htmlFor="cat-name" error={nameError}><TextInput id="cat-name" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} placeholder="e.g. Python Developer" /></Field>
         <Field label="Description (optional)" htmlFor="cat-desc"><Textarea id="cat-desc" rows={3} value={description} maxLength={1000} onChange={(e) => setDescription(e.target.value)} /></Field>
         <label className="flex items-start gap-2 text-sm text-slate-700">
           <input type="checkbox" className="mt-0.5 size-4 rounded border-slate-300" checked={isIntern} onChange={(e) => setIsIntern(e.target.checked)} />

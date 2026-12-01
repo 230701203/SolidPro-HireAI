@@ -17,6 +17,14 @@ function DecisionDialog({ schedule, req, onClose }: { schedule: ScheduleDetail; 
   const [end, setEnd] = useState("");
   const [comment, setComment] = useState("");
   const [err, setErr] = useState<string | null>(null);
+  const [tried, setTried] = useState(false);
+  const problems: Record<string, string> = {};
+  if (action !== "reject") {
+    if (!start) problems.start = "Choose when the new window opens";
+    if (!end) problems.end = "Choose when the new window closes";
+    else if (start && end <= start) problems.end = "The window must close after it opens";
+  } else if (comment.trim().length < 3) problems.comment = "Give the applicant a reason (at least 3 characters)";
+  const shown = tried ? problems : {};
   const m = useMutation({
     mutationFn: () => api.post(`/schedules/${schedule.id}/reschedule-requests/${req.id}`, {
       action, comment: comment || null, new_window_start: action === "reject" || !start ? null : localToIso(start), new_window_end: action === "reject" || !end ? null : localToIso(end),
@@ -26,22 +34,22 @@ function DecisionDialog({ schedule, req, onClose }: { schedule: ScheduleDetail; 
   });
   return (
     <Modal open onClose={onClose} title="Respond to reschedule request"
-      footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button loading={m.isPending} onClick={() => { setErr(null); m.mutate(); }}>Send response</Button></>}>
+      footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button loading={m.isPending} onClick={() => { setErr(null); setTried(true); if (Object.keys(problems).length === 0) m.mutate(); }}>Send response</Button></>}>
       <div className="space-y-4">
         {err && <Alert kind="error">{err}</Alert>}
         <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-700">“{req.reason}”{req.preferred_start && <span className="block text-xs text-slate-500">Preferred start: {formatDateTime(req.preferred_start)}</span>}</p>
-        <Field label="Decision" htmlFor="dec-action">
+        <Field required label="Decision" htmlFor="dec-action">
           <select id="dec-action" className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm" value={action} onChange={(e) => setAction(e.target.value as typeof action)}>
             <option value="approve">Approve with a new window</option><option value="suggest">Suggest a different time</option><option value="reject">Decline (keep the original window)</option>
           </select>
         </Field>
         {action !== "reject" && (
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="New window opens" htmlFor="dec-start"><TextInput id="dec-start" type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} /></Field>
-            <Field label="New window closes" htmlFor="dec-end"><TextInput id="dec-end" type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} /></Field>
+            <Field required label="New window opens" htmlFor="dec-start" error={shown.start}><TextInput id="dec-start" type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} /></Field>
+            <Field required label="New window closes" htmlFor="dec-end" error={shown.end}><TextInput id="dec-end" type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} /></Field>
           </div>
         )}
-        <Field label={action === "reject" ? "Reason (required)" : "Message (optional)"} htmlFor="dec-comment"><Textarea id="dec-comment" rows={3} value={comment} onChange={(e) => setComment(e.target.value)} /></Field>
+        <Field required={action === "reject"} label={action === "reject" ? "Reason" : "Message (optional)"} htmlFor="dec-comment" error={shown.comment}><Textarea id="dec-comment" rows={3} value={comment} onChange={(e) => setComment(e.target.value)} /></Field>
       </div>
     </Modal>
   );
@@ -172,7 +180,7 @@ export default function ScheduleDetailPage() {
       <Modal open={cancel} onClose={() => setCancel(false)} title="Cancel this schedule"
         footer={<><Button variant="secondary" onClick={() => setCancel(false)}>Keep it</Button><Button variant="danger" loading={doCancel.isPending} disabled={reason.trim().length < 3} onClick={() => { setErr(null); doCancel.mutate(); }}>Cancel schedule</Button></>}>
         <div className="space-y-3">{err && <Alert kind="error">{err}</Alert>}<p className="text-sm text-slate-600">The applicant is notified with your reason.</p>
-          <Field label="Reason" htmlFor="cancel-reason"><Textarea id="cancel-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} /></Field></div>
+          <Field required label="Reason" htmlFor="cancel-reason"><Textarea id="cancel-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} /></Field></div>
       </Modal>
     </>
   );

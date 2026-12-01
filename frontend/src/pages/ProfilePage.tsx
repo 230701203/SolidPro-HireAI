@@ -17,6 +17,7 @@ const schema = z.object({
   full_name: z.string().trim().min(2, "Enter your full name"),
   mobile: z.union([mobileSchema, z.literal("")]),
 });
+const applicantSchema = schema.extend({ mobile: mobileSchema }); // applicants must keep a valid mobile number
 type Form = z.infer<typeof schema>;
 
 export default function ProfilePage() {
@@ -30,7 +31,7 @@ export default function ProfilePage() {
     setError: setFieldError,
     formState: { errors, isSubmitting, isDirty },
     reset,
-  } = useForm<Form>({ resolver: zodResolver(schema), defaultValues: { full_name: user?.full_name ?? "", mobile: user?.mobile ?? "" } });
+  } = useForm<Form>({ resolver: zodResolver(user?.role === "applicant" ? applicantSchema : schema), defaultValues: { full_name: user?.full_name ?? "", mobile: user?.mobile ?? "" } });
 
   const saveRef = useRef<() => Promise<boolean>>(async () => true);
   const guard = useUnsavedChangesGuard(isDirty, () => saveRef.current());
@@ -68,10 +69,10 @@ export default function ProfilePage() {
           </dl>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
             {error && <Alert kind="error">{error}</Alert>}
-            <Field label="Full name" htmlFor="full_name" error={errors.full_name?.message}>
+            <Field required label="Full name" htmlFor="full_name" error={errors.full_name?.message}>
               <TextInput id="full_name" invalid={!!errors.full_name} {...register("full_name")} />
             </Field>
-            <Field label="Mobile number" htmlFor="mobile" error={errors.mobile?.message}>
+            <Field required={user.role === "applicant"} label="Mobile number" htmlFor="mobile" error={errors.mobile?.message}>
               <Controller control={control} name="mobile" render={({ field }) => <MobileInput id="mobile" value={field.value} onChange={field.onChange} invalid={!!errors.mobile} />} />
             </Field>
             <Button type="submit" loading={isSubmitting} disabled={!isDirty}>Save changes</Button>

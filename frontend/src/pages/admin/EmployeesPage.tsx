@@ -108,7 +108,7 @@ function EmployeeDialog({ dialog, onClose }: { dialog: NonNullable<Dialog>; onCl
         </div>
       )}
       {kind === "reject" && (
-        <Field label="Reason (sent to the employee)" htmlFor="reason" hint="At least 3 characters.">
+        <Field required={kind === "reject"} label="Reason (sent to the employee)" htmlFor="reason" hint="At least 3 characters.">
           <Textarea id="reason" rows={4} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} />
         </Field>
       )}
