@@ -103,6 +103,23 @@ class BankQuestionOut(BaseModel):
     source: str
     verified_by_name: str | None
     updated_at: datetime
+    # only set for questions saved from an assessment
+    skill: str | None = None
+    bank_name: str | None = None
+    assessment_id: int | None = None
+    assessment_title: str | None = None
+    candidate_name: str | None = None
+    opening_title: str | None = None
+
+
+class ActiveToggle(BaseModel):
+    is_active: bool
+
+
+class BankAvailability(BaseModel):
+    """How many reusable technical questions in the bank fit an application's role."""
+    matching_questions: int
+    skills: list[str]
 
 
 class ImportRowIssue(BaseModel):
@@ -124,7 +141,12 @@ class ImportResult(BaseModel):
 # ---------------------------------------------------------------- assessments
 
 
+QuestionSourceMode = Literal["bank", "resume", "hybrid"]
+
+
 class AssessmentConfig(BaseModel):
+    question_source: QuestionSourceMode = "resume"  # bank = reuse bank questions, resume = generate from the resume and job, hybrid = some of each
+    mcq_bank_count: int = Field(default=0, ge=0, le=40)  # hybrid only: how many of the MCQs to take from the bank
     mcq_count: int = Field(default=10, ge=1, le=40)
     mcq_marks: int = Field(default=1, ge=1, le=10)
     aptitude_count: int = Field(default=6, ge=1, le=30)
@@ -135,6 +157,12 @@ class AssessmentConfig(BaseModel):
     rs_max_replays: int = Field(default=1, ge=0, le=3)
     rs_max_attempts: int = Field(default=1, ge=1, le=3)
     rs_record_seconds: int = Field(default=20, ge=5, le=60)
+
+    @model_validator(mode="after")
+    def _source(self):
+        if self.question_source == "hybrid" and not 1 <= self.mcq_bank_count < self.mcq_count:
+            raise ValueError("For a hybrid assessment choose at least 1 question from the bank and fewer than the total number of technical questions.")
+        return self
 
 
 class GenerateRequest(BaseModel):
