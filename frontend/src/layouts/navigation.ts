@@ -43,7 +43,16 @@ export const GROUP_ICONS: Record<string, LucideIcon> = {
   Administration: Settings,
   "My Applications": FileText,
   "My Assessments": PenLine,
-  Account: UserCircle,
+};
+
+/** Account pages live in the profile dropdown in the header instead of the sidebar. */
+export const ACCOUNT_LINKS: Record<Role, { to: string; label: string; icon: LucideIcon }[]> = {
+  admin: [{ to: "/profile", label: "My Profile", icon: UserCog }],
+  employee: [{ to: "/profile", label: "My Profile", icon: UserCog }],
+  applicant: [
+    { to: "/applicant/profile", label: "My Profile", icon: UserCircle },
+    { to: "/profile", label: "Account Settings", icon: Settings },
+  ],
 };
 
 /** Only pages that exist in the current phase are listed, so there are no dead links. */
@@ -66,7 +75,6 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: "/admin/audit-logs", label: "Audit Logs", icon: ScrollText, group: "Administration" },
     { to: "/admin/email-logs", label: "Email Delivery", icon: Mail, group: "Administration" },
     { to: "/admin/settings", label: "System Settings", icon: Settings, group: "Administration" },
-    
   ],
   employee: [
     { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -82,8 +90,6 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: "/schedules", label: "Test Schedules", icon: CalendarClock, permission: "schedule_tests", group: "Tests & Interviews" },
     { to: "/results", label: "Results", icon: Award, permission: "review_results", group: "Tests & Interviews" },
     { to: "/interviews", label: "Interviews", icon: Video, group: "Tests & Interviews" },
-  
-    { to: "/profile", label: "My Profile", icon: UserCog },
   ],
   applicant: [
     { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -93,8 +99,5 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: "/my-tests", label: "My Tests", icon: PenLine, group: "My Assessments" },
     { to: "/my-results", label: "My Results", icon: Award, group: "My Assessments" },
     { to: "/my-interviews", label: "My Interviews", icon: Video, group: "My Assessments" },
-    
-    { to: "/applicant/profile", label: "My Profile", icon: UserCircle, group: "Account" },
-    { to: "/profile", label: "Account Settings", icon: Settings, group: "Account" },
   ],
 };
