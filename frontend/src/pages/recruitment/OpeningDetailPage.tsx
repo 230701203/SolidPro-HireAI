@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, Pencil, Trash2 } from "lucide-react";
+import { Copy, Pencil, Share2, Trash2 } from "lucide-react";
 import { api, errorMessage } from "@/services/api";
 import { Alert, Badge, Button, Card, ConfirmDialog, ErrorState, PageHeader, Spinner } from "@/components/ui";
 import { OpeningStatusBadge, ApplicationStatusBadge } from "@/components/badges";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/components/Toast";
+import ShareDialog from "@/components/ShareDialog";
 import { formatDate } from "@/utils/format";
 import { EMPLOYMENT_LABELS, WORK_MODE_LABELS } from "@/utils/labels";
 import type { ApplicationListItem, Opening, Page } from "@/types";
@@ -37,6 +38,7 @@ export default function OpeningDetailPage() {
   const { hasPermission } = useAuth();
   const canManage = hasPermission("manage_job_openings");
   const [action, setAction] = useState<Action>(null);
+  const [shareOpen, setShareOpen] = useState(false);
 
   const { data: o, isLoading, error, refetch } = useQuery({ queryKey: ["opening", id], queryFn: async () => (await api.get<Opening>(`/job-openings/${id}`)).data });
   const apps = useQuery({
@@ -69,14 +71,17 @@ export default function OpeningDetailPage() {
       <PageHeader
         title={o.title}
         description={`${o.category_name} · ${EMPLOYMENT_LABELS[o.employment_type]} · ${WORK_MODE_LABELS[o.work_mode]}${o.location ? ` · ${o.location}` : ""}`}
-        actions={canManage && (
+        actions={(canManage || o.is_open) && (
           <div className="flex flex-wrap gap-2">
+            {o.is_open && <Button variant="secondary" onClick={() => setShareOpen(true)}><Share2 className="size-4" /> Share</Button>}
+            {canManage && <>
             {o.status === "draft" && <Button onClick={() => setAction("publish")}>Publish</Button>}
             {o.status === "published" && <Button variant="secondary" onClick={() => setAction("unpublish")}>Unpublish</Button>}
             {o.status === "published" && <Button variant="secondary" onClick={() => setAction("close")}>Close</Button>}
             <Button variant="secondary" onClick={() => navigate(`/openings/${o.id}/edit`)}><Pencil className="size-4" /> Edit</Button>
             <Button variant="secondary" loading={duplicate.isPending} onClick={() => duplicate.mutate()}><Copy className="size-4" /> Duplicate</Button>
             <Button variant="danger" onClick={() => setAction("delete")}><Trash2 className="size-4" /> Delete</Button>
+            </>}
           </div>
         )}
       />
@@ -130,6 +135,7 @@ export default function OpeningDetailPage() {
         </div>
       </div>
 
+      {shareOpen && <ShareDialog openingId={o.id} openingTitle={o.title} onClose={() => setShareOpen(false)} />}
       {action && (
         <ConfirmDialog open title={COPY[action].title} message={COPY[action].message} confirmLabel={COPY[action].label} danger={COPY[action].danger} loading={run.isPending} onCancel={() => setAction(null)} onConfirm={() => run.mutate(action)} />
       )}

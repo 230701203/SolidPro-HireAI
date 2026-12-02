@@ -321,6 +321,8 @@ export interface ApplicationListItem {
   candidate_email: string;
   submitted_at: string;
   updated_at: string;
+  /** Staff only: who referred this candidate. Information only. */
+  referred_by?: string | null;
 }
 
 export interface HistoryItem {
@@ -564,4 +566,52 @@ export interface CalendarEvent {
   id: string; kind: CalendarKind; title: string; subtitle: string | null;
   /** ISO date-time, or YYYY-MM-DD when all_day */
   start: string; end: string; all_day: boolean; status: string | null; link: string | null; detail: string | null;
+}
+
+// ---- referrals
+
+export type ReferralStatus = "pending" | "registered" | "applied" | "expired" | "revoked";
+
+export interface ReferralItem {
+  id: number;
+  channel: "link" | "email";
+  opening_id: number | null;
+  opening_title: string | null;
+  referrer_name: string;
+  invitee_name: string | null;
+  invitee_email: string | null;
+  referee_name: string | null;
+  status: ReferralStatus;
+  application_id: number | null;
+  application_status: string | null;
+  note: string | null;
+  expires_at: string;
+  created_at: string;
+}
+
+export interface ShareableOpening {
+  id: number;
+  title: string;
+  category_name: string;
+  location: string | null;
+  employment_type: string;
+  work_mode: string;
+  deadline: string | null;
+}
+
+export interface ReferralCreated {
+  id: number;
+  link: string;
+  expires_at: string;
+  emailed: boolean;
+}
+
+export interface ReferralPublic {
+  state: "valid" | "expired" | "claimed" | "revoked" | "invalid";
+  referrer_name: string | null;
+  invitee_name: string | null;
+  note: string | null;
+  expires_at: string | null;
+  opening: { id: number; title: string; category_name: string; description: string; location: string | null; employment_type: string; work_mode: string; deadline: string | null } | null;
+  opening_closed: boolean;
 }

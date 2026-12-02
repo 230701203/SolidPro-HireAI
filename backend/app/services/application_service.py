@@ -30,6 +30,7 @@ from app.services import (
     email_service,
     notification_service,
     profile_service,
+    referral_service,
 )
 from app.services.opening_service import is_open
 
@@ -67,6 +68,7 @@ def _record(db: Session, app: JobApplication, to: ApplicationStatus, actor: User
     previous = app.status
     if not comment_only:
         app.status = to
+        referral_service.notify_status(db, app, to.value.replace("_", " "))
     db.add(
         ApplicationStatusHistory(
             application_id=app.id, from_status=previous, to_status=previous if comment_only else to,
@@ -123,6 +125,7 @@ def apply(db: Session, user: User, data: ApplyRequest, background: BackgroundTas
         db.rollback()
         raise AppError(409, "already_applied", "You have already applied to this opening.") from exc
     db.add(ApplicationStatusHistory(application_id=app.id, from_status=None, to_status=S.SUBMITTED, changed_by=user.id, comment="Application submitted", visible_to_applicant=True))
+    referral_service.attach_to_application(db, user, app)
 
     _notify_reviewers(db, opening, "application_submitted", "New application", f"{user.full_name} applied for “{opening.title}”.", app.id)
     notification_service.notify(db, user.id, "application_submitted", "Application submitted", f"Your application for “{opening.title}” was received.", f"/my-applications/{app.id}")
@@ -260,11 +263,13 @@ def build_detail(db: Session, app: JobApplication, viewer: User) -> ApplicationD
         history=build_history(db, app, for_applicant=not staff),
         can_review=staff and app.status in REVIEWABLE and access.has_permission(db, viewer, "review_applications") and access.can_access_opening(db, viewer, app.opening_id),
         candidate=profile_service.build_profile(db, cp) if staff else None,
+        referred_by=(referral_service.referrers_map(db, [app.id]).get(app.id) if staff else None),
     )
 
 
 def list_applications(db: Session, *, opening_ids: list[int] | None = None, candidate_id: int | None = None, opening_id: int | None = None,
-                      status: ApplicationStatus | None = None, search: str | None = None, page: int = 1, page_size: int = 20) -> tuple[list[dict], int]:
+                      status: ApplicationStatus | None = None, search: str | None = None, page: int = 1, page_size: int = 20,
+                      include_referrer: bool = False) -> tuple[list[dict], int]:
     """Shared listing. `opening_ids` restricts staff to their assigned openings (None = unrestricted)."""
     from sqlalchemy import func, or_
 
@@ -287,8 +292,10 @@ def list_applications(db: Session, *, opening_ids: list[int] | None = None, cand
         q = q.where(or_(User.full_name.ilike(like), User.email.ilike(like), JobOpening.title.ilike(like)))
     total = db.scalar(select(func.count()).select_from(q.subquery())) or 0
     rows = db.execute(q.order_by(JobApplication.submitted_at.desc(), JobApplication.id.desc()).limit(page_size).offset((page - 1) * page_size)).all()
+    referrers = referral_service.referrers_map(db, [a.id for a, *_ in rows]) if include_referrer else {}
     items = [
         {
+            "referred_by": referrers.get(a.id),
             "id": a.id, "status": a.status, "opening_id": a.opening_id, "opening_title": title, "category_name": a.opening.category.name,
             "candidate_id": a.candidate_id, "candidate_name": name, "candidate_email": email, "submitted_at": a.submitted_at, "updated_at": a.updated_at,
         }

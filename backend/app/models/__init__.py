@@ -31,6 +31,7 @@ from app.models.evaluation import (
     ScoreOverride,
     SttStatus,
 )
+from app.models.referral import Referral
 from app.models.permission import CompanyEmailDomain, EmployeePermission, Permission
 from app.models.recruitment import (
     AnalysisStatus,
@@ -75,6 +76,7 @@ from app.models.user import (
 )
 
 __all__ = [
+    "Referral",
     "BulkBatch",
     "BulkItem",
     "BulkItemStatus",

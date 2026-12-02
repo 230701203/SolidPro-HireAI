@@ -44,7 +44,7 @@ export default function ApplicationsPage() {
               <tbody>
                 {data.items.map((a) => (
                   <tr key={a.id} className="hover:bg-slate-50/60">
-                    <td className={td}><Link to={`/applications/${a.id}`} className="font-medium text-slate-900 hover:underline">{a.candidate_name}</Link><span className="block text-xs text-slate-500">{a.candidate_email}</span></td>
+                    <td className={td}><Link to={`/applications/${a.id}`} className="font-medium text-slate-900 hover:underline">{a.candidate_name}</Link><span className="block text-xs text-slate-500">{a.candidate_email}</span>{a.referred_by && <span className="block text-xs text-brand-700">Referred by {a.referred_by}</span>}</td>
                     <td className={td}>{a.opening_title}<span className="block text-xs text-slate-500">{a.category_name}</span></td>
                     <td className={td}><ApplicationStatusBadge status={a.status} /></td>
                     <td className={td}>{formatDate(a.submitted_at)}</td>

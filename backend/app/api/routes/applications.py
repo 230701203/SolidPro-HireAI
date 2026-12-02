@@ -42,7 +42,7 @@ def list_applications(
         items, total = svc.list_applications(db, candidate_id=cp.id if cp else -1, status=status, search=search, page=page, page_size=page_size)
     else:
         access.require_perm(db, user, "review_applications")
-        items, total = svc.list_applications(db, opening_ids=access.staff_scope(db, user), opening_id=opening_id, status=status, search=search, page=page, page_size=page_size)
+        items, total = svc.list_applications(db, opening_ids=access.staff_scope(db, user), opening_id=opening_id, status=status, search=search, page=page, page_size=page_size, include_referrer=True)
     return make_page([ApplicationListItem(**i) for i in items], total, page, page_size)
 
 

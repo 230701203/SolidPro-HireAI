@@ -17,6 +17,7 @@ from app.api.routes import (
     notifications,
     openings,
     question_bank,
+    referrals,
     evaluations,
     interviews,
     resumes,
@@ -51,3 +52,4 @@ api_router.include_router(bulk.router)
 api_router.include_router(bulk.item_router)
 api_router.include_router(analytics.router)
 api_router.include_router(calendar.router)
+api_router.include_router(referrals.router)

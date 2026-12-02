@@ -135,6 +135,7 @@ PUBLIC = {
     ("POST", "/api/auth/register"), ("POST", "/api/auth/login"), ("POST", "/api/auth/verify-email"),
     ("POST", "/api/auth/resend-verification"), ("POST", "/api/auth/forgot-password"), ("POST", "/api/auth/reset-password"),
     ("GET", "/api/auth/company-domains"), ("GET", "/api/job-openings/public"), ("GET", "/api/health"), ("POST", "/api/auth/logout"),
+    ("GET", "/api/referrals/public/1"),  # invite landing: token-gated, returns only a public job summary
 }
 
 

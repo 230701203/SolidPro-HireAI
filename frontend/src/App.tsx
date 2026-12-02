@@ -13,6 +13,8 @@ import NotificationsPage from "@/pages/NotificationsPage";
 import ProfilePage from "@/pages/ProfilePage";
 import NotFoundPage from "@/pages/NotFoundPage";
 
+const ReferralsPage = lazy(() => import("@/pages/referrals/ReferralsPage"));
+const ReferralLandingPage = lazy(() => import("@/pages/referrals/ReferralLandingPage"));
 const CalendarPage = lazy(() => import("@/pages/CalendarPage"));
 const DashboardPage = lazy(() => import("@/pages/DashboardPage"));
 const UsersPage = lazy(() => import("@/pages/admin/UsersPage"));
@@ -70,6 +72,7 @@ export default function App() {
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         </Route>
         {/* Reachable whether or not signed in (links are opened from email) */}
+        <Route path="/refer/:token" element={<ReferralLandingPage />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/change-password" element={<ChangePasswordPage />} />
@@ -100,6 +103,7 @@ export default function App() {
               </Route>
               <Route path="/openings" element={<OpeningsPage />} />
               <Route path="/openings/:id" element={<OpeningDetailPage />} />
+              <Route path="/referrals" element={<ReferralsPage />} />
               <Route path="/categories" element={<CategoriesPage />} />
               <Route path="/assessments" element={<AssessmentsPage />} />
               <Route path="/assessments/:id" element={<AssessmentDetailPage />} />
