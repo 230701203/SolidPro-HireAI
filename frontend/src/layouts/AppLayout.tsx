@@ -9,7 +9,6 @@ import {
   ChevronDown,
   ChevronRight,
   Clock,
-  KeyRound,
   LogOut,
   Menu,
   X,
@@ -17,7 +16,7 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { api } from "@/services/api";
 import ThemeToggle from "@/components/ThemeToggle";
-import { GROUP_ICONS, NAV, type NavItem } from "./navigation";
+import { ACCOUNT_LINKS, GROUP_ICONS, NAV, type NavItem } from "./navigation";
 import { RoleBadge } from "@/components/ui";
 
 function Logo() {
@@ -123,8 +122,13 @@ function ProfileMenu() {
       !ref.current.contains(e.target as Node) &&
       setOpen(false);
 
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", esc);
+    };
   }, []);
 
   if (!user) return null;
@@ -170,16 +174,19 @@ function ProfileMenu() {
 
           <hr className="my-1 border-slate-100" />
 
-          <button
-            role="menuitem"
-            onClick={() => {
-              setOpen(false);
-              navigate("/profile");
-            }}
-            className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-slate-50"
-          >
-            <KeyRound className="size-4" /> Account &amp; password
-          </button>
+          {ACCOUNT_LINKS[user.role].map((l) => (
+            <button
+              key={l.to}
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                navigate(l.to);
+              }}
+              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-slate-50"
+            >
+              <l.icon className="size-4" /> {l.label}
+            </button>
+          ))}
 
           <button
             role="menuitem"
