@@ -31,20 +31,29 @@ describe("profile and account links", () => {
     role = "applicant";
     wrap();
     expect(screen.queryByRole("link", { name: "My Profile" })).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: /Jane Doe/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Account menu" }));
     const menu = within(screen.getByRole("menu"));
     expect(menu.getAllByRole("menuitem").map((i) => i.textContent?.trim())).toEqual(["My Profile", "Account Settings", "Sign out"]);
     await userEvent.click(menu.getByRole("menuitem", { name: "My Profile" }));
     expect(screen.getByTestId("where")).toHaveTextContent("/applicant/profile");
-    await userEvent.click(screen.getByRole("button", { name: /Jane Doe/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Account menu" }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Account Settings" }));
     expect(screen.getByTestId("where")).toHaveTextContent("/profile");
+  });
+
+  it("shows the name and email box in the sidebar, and only a round avatar in the header", () => {
+    role = "applicant";
+    wrap();
+    const box = within(screen.getByTestId("sidebar-user"));
+    expect(box.getByText("Jane Doe")).toBeInTheDocument();
+    expect(box.getByText(/@/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Account menu" })).toHaveTextContent(/^[A-Z]{1,2}$/);
   });
 
   it("staff get a single My Profile item, and Escape closes the dropdown", async () => {
     role = "employee";
     wrap();
-    await userEvent.click(screen.getByRole("button", { name: /Jane Doe/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Account menu" }));
     expect(screen.getAllByRole("menuitem").map((i) => i.textContent?.trim())).toEqual(["My Profile", "Sign out"]);
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("menu")).toBeNull();
