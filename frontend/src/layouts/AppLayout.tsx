@@ -110,6 +110,23 @@ function NotificationBell() {
   );
 }
 
+function SidebarUser() {
+  const { user } = useAuth();
+  if (!user) return null;
+  const initials = user.full_name.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
+  return (
+    <div className="shrink-0 border-t border-slate-200 p-3" data-testid="sidebar-user">
+      <div className="flex items-center gap-3 rounded-lg bg-slate-50 px-3 py-2.5">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-800">{initials}</span>
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-medium leading-tight text-slate-900">{user.full_name}</span>
+          <span className="block truncate text-xs text-slate-500">{user.email}</span>
+        </span>
+      </div>
+    </div>
+  );
+}
+
 function ProfileMenu() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -146,18 +163,11 @@ function ProfileMenu() {
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="flex items-center gap-2 rounded-lg p-1.5 hover:bg-slate-100"
+        aria-label="Account menu"
+        title={user.full_name}
+        className="flex size-10 items-center justify-center rounded-full bg-brand-600 text-sm font-semibold text-white ring-2 ring-white hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
       >
-        <span className="flex size-8 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-800">
-          {initials}
-        </span>
-        <span className="hidden text-left sm:block">
-          <span className="block text-sm font-medium leading-tight text-slate-900">
-            {user.full_name}
-          </span>
-          <span className="block text-xs text-slate-500">{user.email}</span>
-        </span>
-        <ChevronDown className="size-4 text-slate-500" />
+        {initials}
       </button>
 
       {open && (
@@ -167,6 +177,7 @@ function ProfileMenu() {
         >
           <div className="px-3 py-2">
             <p className="truncate text-sm font-medium">{user.full_name}</p>
+            <p className="truncate text-xs text-slate-500">{user.email}</p>
             <div className="mt-1">
               <RoleBadge role={user.role} />
             </div>
@@ -296,6 +307,7 @@ export default function AppLayout() {
           <Logo />
         </div>
         {nav}
+        <SidebarUser />
       </aside>
 
       {mobileOpen && (
@@ -316,6 +328,7 @@ export default function AppLayout() {
               </button>
             </div>
             {nav}
+            <SidebarUser />
           </aside>
         </div>
       )}
