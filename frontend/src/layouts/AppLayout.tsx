@@ -5,8 +5,8 @@ import { useQuery } from "@tanstack/react-query";
 
 import {
   Bell,
-  CalendarDays,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Clock,
   LogOut,
@@ -20,23 +20,18 @@ import { clearReferral, readReferral } from "@/utils/referral";
 import { ACCOUNT_LINKS, GROUP_ICONS, NAV, type NavItem } from "./navigation";
 import { RoleBadge } from "@/components/ui";
 
-function Logo() {
+function Logo({ collapsed = false }: { collapsed?: boolean }) {
+  if (collapsed) {
+    return (
+      <Link to="/dashboard" aria-label="Solid HIRE home" className="mx-auto flex size-10 items-center justify-center rounded-xl bg-white p-1.5">
+        <img src="/solidprogroup_logo.png" alt="" className="size-full object-contain" />
+      </Link>
+    );
+  }
   return (
-    <Link to="/dashboard" className="flex items-center gap-2.5">
-      <img
-        src="/solidprogroup_logo.png"
-        alt="SolidPro Company Logo"
-        className="h-10 w-10 object-contain"
-      />
-
-      <span className="leading-tight">
-        <span className="block text-sm font-semibold text-slate-900">
-          Solid HIRE
-        </span>
-        <span className="block text-[11px] text-slate-500">
-          SolidPro Groups
-        </span>
-      </span>
+    <Link to="/dashboard" className="flex flex-col items-center leading-none" aria-label="Solid HIRE home">
+      <img src="/solidpro-wordmark-white.png" alt="SolidPro" className="h-7 w-auto" />
+      <span className="mt-1.5 text-[11px] font-semibold tracking-[0.18em] text-white/90">HIRE</span>
     </Link>
   );
 }
@@ -70,16 +65,12 @@ function DateTimeDisplay() {
       className="flex items-center gap-3 text-slate-600"
       aria-label={`Current date ${date}, current time ${time}`}
     >
-      <div className="hidden items-center gap-2 sm:flex">
-        <CalendarDays className="size-4 text-slate-400" />
-        <time dateTime={now.toISOString()} className="text-sm font-medium">
+      <div className="flex items-center gap-2">
+        <Clock className="size-[18px] text-slate-500" aria-hidden />
+        <time dateTime={now.toISOString()} className="hidden text-sm sm:inline">
           {date}
         </time>
-      </div>
-
-      <div className="flex items-center gap-2">
-        <Clock className="size-4 text-slate-400" />
-        <time dateTime={now.toISOString()} className="text-sm font-medium tabular-nums">
+        <time dateTime={now.toISOString()} className="text-sm tabular-nums">
           {time}
         </time>
       </div>
@@ -99,11 +90,11 @@ function NotificationBell() {
     <Link
       to="/notifications"
       aria-label={`Notifications${data ? `, ${data} unread` : ""}`}
-      className="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100"
+      className="relative flex size-10 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100"
     >
       <Bell className="size-5" />
       {!!data && (
-        <span className="absolute right-0.5 top-0.5 flex min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-semibold leading-4 text-white">
+        <span className="absolute -right-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-semibold leading-4 text-white">
           {data > 99 ? "99+" : data}
         </span>
       )}
@@ -111,18 +102,20 @@ function NotificationBell() {
   );
 }
 
-function SidebarUser() {
+function SidebarUser({ collapsed = false }: { collapsed?: boolean }) {
   const { user } = useAuth();
   if (!user) return null;
   const initials = user.full_name.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
   return (
-    <div className="shrink-0 border-t border-slate-200 p-3" data-testid="sidebar-user">
-      <div className="flex items-center gap-3 rounded-lg bg-slate-50 px-3 py-2.5">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-800">{initials}</span>
-        <span className="min-w-0">
-          <span className="block truncate text-sm font-medium leading-tight text-slate-900">{user.full_name}</span>
-          <span className="block truncate text-xs text-slate-500">{user.email}</span>
-        </span>
+    <div className="shrink-0 border-t border-white/10 p-3" data-testid="sidebar-user">
+      <div className={`flex items-center gap-3 rounded-xl bg-white/10 ${collapsed ? "justify-center p-2" : "px-3 py-2.5"}`} title={collapsed ? `${user.full_name} (${user.email})` : undefined}>
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/20 text-xs font-semibold text-white">{initials}</span>
+        {!collapsed && (
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-medium leading-tight text-white">{user.full_name}</span>
+            <span className="block truncate text-xs text-white/70">{user.email}</span>
+          </span>
+        )}
       </div>
     </div>
   );
@@ -166,7 +159,7 @@ function ProfileMenu() {
         aria-expanded={open}
         aria-label="Account menu"
         title={user.full_name}
-        className="flex size-10 items-center justify-center rounded-full bg-brand-600 text-sm font-semibold text-white ring-2 ring-white hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+        className="flex size-10 items-center justify-center rounded-full bg-brand-600 text-sm font-semibold text-white ring-2 ring-brand-600 ring-offset-2 ring-offset-white hover:bg-brand-700"
       >
         {initials}
       </button>
@@ -217,8 +210,18 @@ function ProfileMenu() {
 }
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
-  `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
-    isActive ? "bg-brand-50 text-brand-800" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+  `relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+    isActive ? "bg-white/15 text-white before:absolute before:-left-3 before:top-2 before:bottom-2 before:w-1 before:rounded-r-full before:bg-white" : "text-white/80 hover:bg-white/10 hover:text-white"
+  }`;
+
+const subLinkClass = ({ isActive }: { isActive: boolean }) =>
+  `flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
+    isActive ? "bg-white/15 text-white" : "text-white/80 hover:bg-white/10 hover:text-white"
+  }`;
+
+const railClass = ({ isActive }: { isActive: boolean }) =>
+  `relative flex size-11 items-center justify-center rounded-xl transition-colors ${
+    isActive ? "bg-white/15 text-white" : "text-white/80 hover:bg-white/10 hover:text-white"
   }`;
 
 type Section = { group: string | null; items: NavItem[] };
@@ -248,20 +251,46 @@ function NavGroup({ section, pathname }: { section: Section; pathname: string })
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((o) => !o)}
-        className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors hover:bg-slate-100 ${hasActive ? "text-brand-800" : "text-slate-800"}`}
+        className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors hover:bg-white/10 ${hasActive ? "text-white" : "text-white/90"}`}
       >
         <Icon className="size-[18px]" aria-hidden /> <span className="flex-1 text-left">{name}</span>
-        <ChevronDown className={`size-4 text-slate-400 transition-transform ${open ? "" : "-rotate-90"}`} aria-hidden />
+        <ChevronDown className={`size-4 text-white/60 transition-transform ${open ? "" : "-rotate-90"}`} aria-hidden />
       </button>
       {open && (
-        <div id={id} className="ml-5 mt-0.5 space-y-0.5 border-l border-slate-200 pl-2">
+        <div id={id} className="ml-5 mt-0.5 space-y-0.5 border-l border-white/20 pl-2">
           {section.items.map(({ to, label, icon: ItemIcon }) => (
-            <NavLink key={to + label} to={to} className={linkClass}><ItemIcon className="size-4" aria-hidden /> {label}</NavLink>
+            <NavLink key={to + label} to={to} className={subLinkClass}><ItemIcon className="size-4" aria-hidden /> {label}</NavLink>
           ))}
         </div>
       )}
     </div>
   );
+}
+
+const SIDEBAR_KEY = "solid-hire-sidebar";
+
+function useCollapsed(): [boolean, () => void] {
+  const [collapsed, setCollapsed] = useState(() => {
+    try { return localStorage.getItem(SIDEBAR_KEY) === "collapsed"; } catch { return false; }
+  });
+  const toggle = () => setCollapsed((c) => {
+    const next = !c;
+    try { localStorage.setItem(SIDEBAR_KEY, next ? "collapsed" : "expanded"); } catch { /* still applied for this visit */ }
+    return next;
+  });
+  return [collapsed, toggle];
+}
+
+/** Title shown at the left of the top bar: the nav entry whose path best matches the current page. */
+function pageTitle(pathname: string, items: NavItem[]): string {
+  let best: NavItem | undefined;
+  for (const i of items) {
+    if (pathname === i.to || pathname.startsWith(i.to + "/")) if (!best || i.to.length > best.to.length) best = i;
+  }
+  if (best) return best.label;
+  if (pathname.startsWith("/profile") || pathname.startsWith("/applicant/profile")) return "My Profile";
+  if (pathname.startsWith("/notifications")) return "Notifications";
+  return "";
 }
 
 export default function AppLayout() {
@@ -270,6 +299,7 @@ export default function AppLayout() {
   const location = useLocation();
 
   const navigate = useNavigate();
+  const [collapsed, toggleCollapsed] = useCollapsed();
 
   useEffect(() => setMobileOpen(false), [location.pathname]);
 
@@ -298,36 +328,52 @@ export default function AppLayout() {
       (!i.anyPermission || i.anyPermission.some(hasPermission)),
   );
 
-  const nav = (
-    <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4" aria-label="Main">
-      {toSections(items).map((s) =>
-        s.group ? (
-          <NavGroup key={s.group} section={s} pathname={location.pathname} />
-        ) : (
-          <NavLink
-            key={s.items[0].to + s.items[0].label}
-            to={s.items[0].to}
-            className={linkClass}
-          >
-            {(() => {
-              const I = s.items[0].icon;
-              return <I className="size-[18px]" aria-hidden />;
-            })()}{" "}
-            {s.items[0].label}
-          </NavLink>
-        ),
-      )}
+  const sections = toSections(items);
+  const title = pageTitle(location.pathname, [...items, ...ACCOUNT_LINKS[user.role].map((l) => ({ ...l }))]);
+
+  const renderNav = (rail: boolean) => (
+    <nav className={`flex-1 overflow-y-auto py-4 ${rail ? "flex flex-col items-center gap-1 px-2" : "space-y-1 px-3"}`} aria-label="Main">
+      {rail
+        ? sections.map((s, idx) => (
+            <div key={(s.group ?? s.items[0].to) + idx} className={`flex w-full flex-col items-center gap-1 ${idx > 0 && s.group ? "mt-2 border-t border-white/15 pt-2" : ""}`}>
+              {s.items.map(({ to, label, icon: I }) => (
+                <NavLink key={to + label} to={to} className={railClass} title={label} aria-label={label}><I className="size-5" aria-hidden /></NavLink>
+              ))}
+            </div>
+          ))
+        : sections.map((s) =>
+            s.group ? (
+              <NavGroup key={s.group} section={s} pathname={location.pathname} />
+            ) : (
+              <NavLink key={s.items[0].to + s.items[0].label} to={s.items[0].to} className={linkClass}>
+                {(() => {
+                  const I = s.items[0].icon;
+                  return <I className="size-[18px]" aria-hidden />;
+                })()}{" "}
+                {s.items[0].label}
+              </NavLink>
+            ),
+          )}
     </nav>
   );
 
   return (
     <div className="flex h-full">
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex">
-        <div className="flex h-[73px] shrink-0 items-center border-b border-slate-200 px-5">
-          <Logo />
+      <aside className={`relative z-20 hidden shrink-0 flex-col bg-brand-700 text-white transition-[width] duration-200 lg:flex ${collapsed ? "w-[84px]" : "w-64"}`}>
+        <div className="flex h-[68px] shrink-0 items-center justify-center border-b border-white/10 px-4">
+          <Logo collapsed={collapsed} />
         </div>
-        {nav}
-        <SidebarUser />
+        <button
+          type="button"
+          onClick={toggleCollapsed}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-expanded={!collapsed}
+          className="absolute -right-3.5 top-[22px] z-30 flex size-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-brand-700 shadow-md hover:bg-slate-50"
+        >
+          {collapsed ? <ChevronRight className="size-4" aria-hidden /> : <ChevronLeft className="size-4" aria-hidden />}
+        </button>
+        {renderNav(collapsed)}
+        <SidebarUser collapsed={collapsed} />
       </aside>
 
       {mobileOpen && (
@@ -337,24 +383,25 @@ export default function AppLayout() {
             onClick={() => setMobileOpen(false)}
             aria-hidden
           />
-          <aside className="relative flex h-full w-72 flex-col bg-white shadow-xl">
-            <div className="flex h-[73px] shrink-0 items-center justify-between border-b border-slate-200 px-5">
+          <aside className="relative flex h-full w-72 flex-col bg-brand-700 text-white shadow-xl">
+            <div className="flex h-[68px] shrink-0 items-center justify-between border-b border-white/10 px-5">
               <Logo />
               <button
                 onClick={() => setMobileOpen(false)}
                 aria-label="Close menu"
+                className="rounded-lg p-1.5 text-white/80 hover:bg-white/10"
               >
                 <X className="size-5" />
               </button>
             </div>
-            {nav}
+            {renderNav(false)}
             <SidebarUser />
           </aside>
         </div>
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-[73px] shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 sm:px-6">
+        <header className="flex h-[68px] shrink-0 items-center gap-3 border-b border-slate-200/70 bg-white px-4 sm:px-6">
           <button
             className="rounded-lg p-2 hover:bg-slate-100 lg:hidden"
             onClick={() => setMobileOpen(true)}
@@ -363,6 +410,7 @@ export default function AppLayout() {
             <Menu className="size-5" />
           </button>
 
+          <p className="hidden min-w-0 truncate text-[15px] font-semibold text-slate-900 sm:block" data-testid="page-title">{title}</p>
           <div className="flex-1" />
 
           <DateTimeDisplay />

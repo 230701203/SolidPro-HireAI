@@ -18,7 +18,7 @@ import { STATUS_LABELS } from "@/utils/format";
 type Variant = "primary" | "secondary" | "danger" | "ghost";
 
 const VARIANTS: Record<Variant, string> = {
-  primary: "bg-brand-700 text-white hover:bg-brand-800 disabled:bg-brand-700/50",
+  primary: "bg-brand-700 text-white shadow-sm hover:bg-brand-800 disabled:bg-brand-700/50",
   secondary: "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:text-slate-400",
   danger: "bg-red-600 text-white hover:bg-red-700 disabled:bg-red-600/50",
   ghost: "text-slate-600 hover:bg-slate-100 disabled:text-slate-400",
@@ -141,14 +141,14 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
 /* ---------------------------------------------------------------- Layout bits */
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-xl border border-slate-200 bg-white shadow-sm ${className}`}>{children}</div>;
+  return <div className={`rounded-2xl border border-slate-200/70 bg-white shadow-[0_2px_14px_rgba(30,58,138,0.07)] ${className}`}>{children}</div>;
 }
 
 export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
   return (
     <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{title}</h1>
+        <h1 className="text-3xl font-bold tracking-tight text-slate-900">{title}</h1>
         {description && <p className="mt-1 text-sm text-slate-500">{description}</p>}
       </div>
       {actions}
@@ -396,14 +396,14 @@ export function Pagination({
 
 export function TableWrap({ children }: { children: ReactNode }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto px-3 pb-2 pt-3">
       <table className="w-full min-w-[640px] text-left text-sm">{children}</table>
     </div>
   );
 }
 
-export const th = "whitespace-nowrap border-b border-slate-200 bg-slate-50 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500";
-export const td = "border-b border-slate-100 px-4 py-3 align-middle";
+export const th = "whitespace-nowrap bg-slate-100/80 px-4 py-3 text-sm font-semibold text-slate-700 first:rounded-l-xl last:rounded-r-xl";
+export const td = "border-b border-slate-100 px-4 py-3.5 align-middle";
 
 /* ---------------------------------------------------------------- Debounce */
 

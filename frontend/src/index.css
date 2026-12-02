@@ -5,12 +5,14 @@
 
 @theme {
   --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
-  --color-brand-50: #eff6ff;
-  --color-brand-100: #dbeafe;
-  --color-brand-500: #3b82f6;
-  --color-brand-600: #2563eb;
-  --color-brand-700: #1d4ed8;
-  --color-brand-800: #1e40af;
+  /* SolidPro navy: 700 is the primary (buttons, sidebar), 600 a touch lighter for icons and focus rings. */
+  --color-brand-50: #eef3fc;
+  --color-brand-100: #dbe5f8;
+  --color-brand-500: #3b66c4;
+  --color-brand-600: #2a4ca3;
+  --color-brand-700: #1e3a8a;
+  --color-brand-800: #172e6e;
+  --color-page: #eef2f9;
 }
 
 html,
@@ -20,7 +22,8 @@ body,
 }
 
 body {
-  @apply bg-slate-50 text-slate-900 antialiased;
+  @apply text-slate-900 antialiased;
+  background-color: var(--color-page);
 }
 
 :focus-visible {
@@ -36,6 +39,7 @@ body {
 .dark {
   color-scheme: dark;
   --color-card: #131c2e;
+  --color-page: #0b1220;
   --color-slate-50: #0b1220;
   --color-slate-100: #1a2438;
   --color-slate-200: #263248;
