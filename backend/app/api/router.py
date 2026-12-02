@@ -9,6 +9,7 @@ from app.api.routes import (
     audit_logs,
     auth,
     bulk,
+    calendar,
     categories,
     dashboard,
     employees,
@@ -49,3 +50,4 @@ api_router.include_router(interviews.router)
 api_router.include_router(bulk.router)
 api_router.include_router(bulk.item_router)
 api_router.include_router(analytics.router)
+api_router.include_router(calendar.router)

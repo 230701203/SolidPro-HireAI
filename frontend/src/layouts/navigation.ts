@@ -1,6 +1,7 @@
 import {
   Briefcase,
   CalendarClock,
+  CalendarDays,
   Award,
   BarChart3,
   Upload,
@@ -49,6 +50,7 @@ export const GROUP_ICONS: Record<string, LucideIcon> = {
 export const NAV: Record<Role, NavItem[]> = {
   admin: [
     { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { to: "/calendar", label: "Calendar", icon: CalendarDays },
     { to: "/categories", label: "Job Categories", icon: FolderTree, group: "Hiring" },
     { to: "/openings", label: "Job Openings", icon: Briefcase, group: "Hiring" },
     { to: "/applicants", label: "Applicants", icon: ContactRound, group: "Hiring" },
@@ -68,6 +70,7 @@ export const NAV: Record<Role, NavItem[]> = {
   ],
   employee: [
     { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { to: "/calendar", label: "Calendar", icon: CalendarDays },
     { to: "/openings", label: "My Assigned Openings", icon: Briefcase, group: "Hiring" },
     { to: "/applicants", label: "Applicants", icon: ContactRound, permission: "review_applications", group: "Hiring" },
     { to: "/applications", label: "Applications", icon: FileText, permission: "review_applications", group: "Hiring" },
@@ -84,6 +87,7 @@ export const NAV: Record<Role, NavItem[]> = {
   ],
   applicant: [
     { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { to: "/calendar", label: "Calendar", icon: CalendarDays },
     { to: "/jobs", label: "Browse Jobs", icon: Search, group: "My Applications" },
     { to: "/my-applications", label: "My Applications", icon: FileText, group: "My Applications" },
     { to: "/my-tests", label: "My Tests", icon: PenLine, group: "My Assessments" },
