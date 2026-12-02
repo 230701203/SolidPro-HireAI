@@ -558,3 +558,10 @@ export interface CompareRow {
   application_id: number; candidate_name: string; opening_title: string; status: string; experience_years: number | null; match_score: number | null; match_is_mock: boolean | null;
   matched_required_skills: string[]; missing_required_skills: string[]; evaluation_percentage: number | null; sections: { section: string; obtained: number; total: number }[];
 }
+
+export type CalendarKind = "test" | "interview" | "deadline" | "reschedule";
+export interface CalendarEvent {
+  id: string; kind: CalendarKind; title: string; subtitle: string | null;
+  /** ISO date-time, or YYYY-MM-DD when all_day */
+  start: string; end: string; all_day: boolean; status: string | null; link: string | null; detail: string | null;
+}

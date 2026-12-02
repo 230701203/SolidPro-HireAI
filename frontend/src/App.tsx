@@ -13,6 +13,7 @@ import NotificationsPage from "@/pages/NotificationsPage";
 import ProfilePage from "@/pages/ProfilePage";
 import NotFoundPage from "@/pages/NotFoundPage";
 
+const CalendarPage = lazy(() => import("@/pages/CalendarPage"));
 const DashboardPage = lazy(() => import("@/pages/DashboardPage"));
 const UsersPage = lazy(() => import("@/pages/admin/UsersPage"));
 const AuditLogsPage = lazy(() => import("@/pages/admin/AuditLogsPage"));
@@ -82,6 +83,7 @@ export default function App() {
         <Route element={<ProtectedRoute />}>
           <Route element={<AppLayout />}>
             <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/calendar" element={<CalendarPage />} />
             <Route path="/notifications" element={<NotificationsPage />} />
             <Route path="/profile" element={<ProfilePage />} />
             <Route element={<ProtectedRoute roles={["admin"]} />}>
