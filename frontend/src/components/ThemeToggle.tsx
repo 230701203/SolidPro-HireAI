@@ -28,7 +28,7 @@ export default function ThemeToggle({ className = "" }: { className?: string }) 
 
   return (
     <button type="button" role="switch" aria-checked={dark} aria-label="Dark mode" title={dark ? "Switch to light mode" : "Switch to dark mode"} onClick={flip}
-      className={`rounded-lg p-2 text-slate-600 hover:bg-slate-100 ${className}`}>
+      className={`flex size-10 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 ${className}`}>
       {dark ? <Sun className="size-5" aria-hidden /> : <Moon className="size-5" aria-hidden />}
     </button>
   );

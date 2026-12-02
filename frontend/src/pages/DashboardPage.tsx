@@ -1,33 +1,79 @@
 ﻿import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Bell, Briefcase, CheckCircle2, ClipboardList, FileText, ShieldCheck, UserCheck, UserCog, Users } from "lucide-react";
+import { Bell, Briefcase, ExternalLink, CheckCircle2, ClipboardList, FileText, ShieldCheck, UserCheck, UserCog, Users } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { api, errorMessage } from "@/services/api";
-import { Alert, Badge, Card, EmptyState, ErrorState, PageHeader, Spinner } from "@/components/ui";
-import { timeAgo } from "@/utils/format";
+import { Alert, Badge, Button, Card, EmptyState, ErrorState, PageHeader, Spinner, TableWrap, td, th } from "@/components/ui";
+import { ApplicationStatusBadge } from "@/components/badges";
+import { formatDateTime, timeAgo } from "@/utils/format";
 import { PERMISSION_LABELS } from "@/utils/permissions";
-import type { DashboardSummary, RecentPerson } from "@/types";
+import type { ApplicationListItem, DashboardSummary, Page, RecentPerson } from "@/types";
 
-function StatCard({ label, value, icon: Icon, to, tone = "blue" }: { label: string; value: number; icon: typeof Users; to?: string; tone?: "blue" | "amber" | "slate" | "red" }) {
+const FIVE = "grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5";
+const FOUR = "grid gap-4 sm:grid-cols-2 xl:grid-cols-4";
+
+function StatCard({ label, value, hint, icon: Icon, to, tone = "blue" }: { label: string; value: number; hint?: string; icon: typeof Users; to?: string; tone?: "blue" | "amber" | "slate" | "red" }) {
   const tones = { blue: "bg-brand-50 text-brand-700", amber: "bg-amber-50 text-amber-700", slate: "bg-slate-100 text-slate-600", red: "bg-red-50 text-red-700" };
   const body = (
-    <Card className="flex items-center gap-4 p-5 transition-shadow hover:shadow-md">
-      <span className={`flex size-11 items-center justify-center rounded-lg ${tones[tone]}`}><Icon className="size-5" /></span>
-      <div>
-        <p className="text-2xl font-semibold tabular-nums text-slate-900">{value}</p>
-        <p className="text-sm text-slate-500">{label}</p>
+    <Card className="h-full p-5 transition-shadow hover:shadow-[0_4px_20px_rgba(30,58,138,0.14)]">
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-[15px] font-medium text-slate-900">{label}</p>
+        <span className={`flex size-9 shrink-0 items-center justify-center rounded-xl ${tones[tone]}`}><Icon className="size-[18px]" aria-hidden /></span>
       </div>
+      <p className="mt-2 text-3xl font-bold tabular-nums text-brand-700">{value}</p>
+      {hint && <p className="mt-1 text-sm text-slate-500">{hint}</p>}
     </Card>
   );
-  return to ? <Link to={to}>{body}</Link> : body;
+  return to ? <Link to={to} className="block rounded-2xl">{body}</Link> : body;
+}
+
+/** The latest applications: the applicant's own, or the ones the signed-in reviewer may see. */
+function RecentApplications({ staff }: { staff: boolean }) {
+  const { data, isLoading } = useQuery({
+    queryKey: ["dashboard", "recent-applications", staff],
+    queryFn: async () => (await api.get<Page<ApplicationListItem>>("/applications", { params: { page_size: 5 } })).data,
+    retry: false,
+  });
+  const rows = data?.items ?? [];
+  const all = staff ? "/applications" : "/my-applications";
+  return (
+    <Card>
+      <div className="flex flex-wrap items-center justify-between gap-3 p-5 pb-1">
+        <div>
+          <h2 className="text-lg font-bold text-slate-900">Recent applications</h2>
+          <p className="text-sm text-slate-500">{staff ? "The most recent applications you can review" : "Your most recently submitted applications"}</p>
+        </div>
+        <Link to={all}><Button>{staff ? "View all applications" : "View my applications"}</Button></Link>
+      </div>
+      {isLoading ? <Spinner /> : rows.length === 0 ? (
+        <p className="px-5 py-8 text-center text-sm text-slate-500">{staff ? "No applications yet." : "You have not applied to any position yet."}</p>
+      ) : (
+        <TableWrap>
+          <thead><tr><th className={th}>#</th>{staff && <th className={th}>Applicant</th>}<th className={th}>Opening</th><th className={th}>Submitted</th><th className={th}>Status</th><th className={`${th} text-right`}>Actions</th></tr></thead>
+          <tbody>
+            {rows.map((a, i) => (
+              <tr key={a.id} className="hover:bg-slate-50/60">
+                <td className={`${td} text-slate-500`}>{i + 1}</td>
+                {staff && <td className={td}><span className="block font-medium text-slate-900">{a.candidate_name}</span><span className="block text-xs text-slate-500">{a.candidate_email}</span></td>}
+                <td className={`${td} font-medium text-slate-900`}>{a.opening_title}</td>
+                <td className={`${td} text-slate-600`}>{formatDateTime(a.submitted_at)}</td>
+                <td className={td}><ApplicationStatusBadge status={a.status} /></td>
+                <td className={`${td} text-right`}><Link to={staff ? `/applications/${a.id}` : `/my-applications/${a.id}`} aria-label={`Open application for ${a.opening_title}`} className="inline-flex size-8 items-center justify-center rounded-lg text-brand-700 hover:bg-brand-50"><ExternalLink className="size-4" aria-hidden /></Link></td>
+              </tr>
+            ))}
+          </tbody>
+        </TableWrap>
+      )}
+    </Card>
+  );
 }
 
 function RecentList({ title, people, empty, to }: { title: string; people: RecentPerson[]; empty: string; to: string }) {
   return (
     <Card>
       <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-        <h2 className="font-semibold text-slate-900">{title}</h2>
+        <h2 className="text-lg font-bold text-slate-900">{title}</h2>
         <Link to={to} className="text-sm font-medium text-brand-700 hover:underline">View all</Link>
       </div>
       {people.length === 0 ? (
@@ -62,20 +108,20 @@ function AdminDashboard({ d }: { d: DashboardSummary }) {
           </Alert>
         </div>
       )}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Total applicants" value={c.total_applicants} icon={Users} to="/admin/users?role=applicant" />
-        <StatCard label="Active employees" value={c.total_employees} icon={UserCheck} to="/admin/users?role=employee&status=active" />
-        <StatCard label="Pending approvals" value={c.pending_employee_approvals} icon={UserCog} tone="amber" to="/admin/users?role=employee&status=pending_approval" />
-        <StatCard label="Suspended / deactivated" value={c.suspended_accounts} icon={ShieldCheck} tone="red" to="/admin/users?status=suspended" />
+      <div className={FOUR}>
+        <StatCard label="Total applicants" hint="Registered candidates" value={c.total_applicants} icon={Users} to="/admin/users?role=applicant" />
+        <StatCard label="Active employees" hint="Can sign in now" value={c.total_employees} icon={UserCheck} to="/admin/users?role=employee&status=active" />
+        <StatCard label="Pending approvals" hint="Awaiting your decision" value={c.pending_employee_approvals} icon={UserCog} tone="amber" to="/admin/users?role=employee&status=pending_approval" />
+        <StatCard label="Suspended / deactivated" hint="Cannot sign in" value={c.suspended_accounts} icon={ShieldCheck} tone="red" to="/admin/users?status=suspended" />
       </div>
-      <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Total openings" value={c.total_openings} icon={Briefcase} to="/openings" tone="slate" />
-        <StatCard label="Published openings" value={c.active_openings} icon={Briefcase} to="/openings?status=published" />
-        <StatCard label="Applications" value={c.total_applications} icon={FileText} to="/applications" tone="slate" />
-        <StatCard label="Awaiting review" value={c.pending_application_reviews} icon={ClipboardList} to="/applications?status=submitted" tone="amber" />
+      <div className={`mt-4 ${FOUR}`}>
+        <StatCard label="Total openings" hint="Draft, published and closed" value={c.total_openings} icon={Briefcase} to="/openings" tone="slate" />
+        <StatCard label="Published openings" hint="Accepting applications" value={c.active_openings} icon={Briefcase} to="/openings?status=published" />
+        <StatCard label="Applications" hint="All submitted" value={c.total_applications} icon={FileText} to="/applications" tone="slate" />
+        <StatCard label="Awaiting review" hint="Not yet picked up" value={c.pending_application_reviews} icon={ClipboardList} to="/applications?status=submitted" tone="amber" />
       </div>
       <Card className="mt-6 p-5">
-        <h2 className="font-semibold text-slate-900">New registrations, last 30 days</h2>
+        <h2 className="text-lg font-bold text-slate-900">New registrations, last 30 days</h2>
         <div className="mt-4 h-64" role="img" aria-label="Bar chart of new applicant and employee registrations per day">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={series} margin={{ left: -20 }}>
@@ -84,12 +130,13 @@ function AdminDashboard({ d }: { d: DashboardSummary }) {
               <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
               <Tooltip />
               <Legend />
-              <Bar dataKey="applicants" name="Applicants" stackId="a" fill="#2563eb" />
+              <Bar dataKey="applicants" name="Applicants" stackId="a" fill="#1e3a8a" />
               <Bar dataKey="employees" name="Employees" stackId="a" fill="#f59e0b" />
             </BarChart>
           </ResponsiveContainer>
         </div>
       </Card>
+      <div className="mt-6"><RecentApplications staff /></div>
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <RecentList title="Newly registered applicants" people={d.recent_applicants ?? []} empty="No applicants yet." to="/admin/users?role=applicant" />
         <RecentList title="Employee requests awaiting approval" people={d.recent_employee_requests ?? []} empty="Nothing is waiting for approval." to="/admin/users?role=employee&status=pending_approval" />
@@ -102,7 +149,7 @@ function AdminDashboard({ d }: { d: DashboardSummary }) {
 
 
 export default function DashboardPage() {
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["dashboard", user?.id],
     queryFn: async () => (await api.get<DashboardSummary>("/dashboard/summary")).data,
@@ -122,42 +169,46 @@ export default function DashboardPage() {
       ) : user.role === "admin" ? (
         <AdminDashboard d={data} />
       ) : user.role === "employee" ? (
-        <Card className="p-6">
-          <h2 className="font-semibold text-slate-900">Your access</h2>
-          {data.permissions && data.permissions.length > 0 ? (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {data.permissions.map((p) => <Badge key={p} tone="blue">{PERMISSION_LABELS[p] ?? p}</Badge>)}
-            </div>
-          ) : (
-            <EmptyState title="No permissions assigned yet" description="An administrator controls which recruitment functions you can use. Contact them to request access." />
-          )}
+        <div className="space-y-6">
           {data.stats && (
-            <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <StatCard label="Assigned openings" value={data.stats.assigned_openings ?? 0} icon={Briefcase} to="/openings" tone="slate" />
-              <StatCard label="Applicants" value={data.stats.assigned_applicants ?? 0} icon={Users} to="/applicants" tone="slate" />
-              <StatCard label="Pending reviews" value={data.stats.pending_reviews ?? 0} icon={ClipboardList} to="/applications" tone="amber" />
-              <StatCard label="Approved" value={data.stats.approved ?? 0} icon={CheckCircle2} />
-              <StatCard label="Shortlisted" value={data.stats.shortlisted ?? 0} icon={CheckCircle2} to="/results" />
+            <div className={FIVE}>
+              <StatCard label="Assigned openings" hint="Openings you can work on" value={data.stats.assigned_openings ?? 0} icon={Briefcase} to="/openings" tone="slate" />
+              <StatCard label="Applicants" hint="On your openings" value={data.stats.assigned_applicants ?? 0} icon={Users} to="/applicants" tone="slate" />
+              <StatCard label="Pending reviews" hint="Waiting for you" value={data.stats.pending_reviews ?? 0} icon={ClipboardList} to="/applications" tone="amber" />
+              <StatCard label="Approved" hint="Sent to assessment" value={data.stats.approved ?? 0} icon={CheckCircle2} />
+              <StatCard label="Shortlisted" hint="After evaluation" value={data.stats.shortlisted ?? 0} icon={CheckCircle2} to="/results" />
             </div>
           )}
-          <p className="mt-4 text-xs text-slate-500">You only see openings you were assigned to or created.</p>
-        </Card>
+          {hasPermission("review_applications") && <RecentApplications staff />}
+          <Card className="p-6">
+            <h2 className="text-lg font-bold text-slate-900">Your access</h2>
+            {data.permissions && data.permissions.length > 0 ? (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {data.permissions.map((p) => <Badge key={p} tone="blue">{PERMISSION_LABELS[p] ?? p}</Badge>)}
+              </div>
+            ) : (
+              <EmptyState title="No permissions assigned yet" description="An administrator controls which recruitment functions you can use. Contact them to request access." />
+            )}
+            <p className="mt-4 text-xs text-slate-500">You only see openings you were assigned to or created.</p>
+          </Card>
+        </div>
       ) : (
         <div className="space-y-6">
+          {data.stats && (
+            <div className={FIVE}>
+              <StatCard label="Applications" hint="All submitted" value={data.stats.total_applications ?? 0} icon={FileText} to="/my-applications" tone="slate" />
+              <StatCard label="In progress" hint="Being reviewed" value={data.stats.under_review ?? 0} icon={ClipboardList} tone="amber" />
+              <StatCard label="Approved" hint="Moving to assessment" value={data.stats.approved ?? 0} icon={CheckCircle2} />
+              <StatCard label="Shortlisted / selected" hint="Good news" value={data.stats.shortlisted ?? 0} icon={CheckCircle2} />
+              <StatCard label="Not selected" hint="Closed applications" value={data.stats.rejected ?? 0} icon={FileText} tone="slate" />
+            </div>
+          )}
+          <RecentApplications staff={false} />
           <Card className="p-6">
-            <div className="flex items-center justify-between text-sm"><h2 className="font-semibold text-slate-900">Profile completion</h2><span className="tabular-nums">{data.profile_completion ?? 0}%</span></div>
+            <div className="flex items-center justify-between text-sm"><h2 className="text-lg font-bold text-slate-900">Profile completion</h2><span className="tabular-nums">{data.profile_completion ?? 0}%</span></div>
             <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={data.profile_completion ?? 0} aria-valuemin={0} aria-valuemax={100} aria-label="Profile completion"><div className="h-full bg-brand-600" style={{ width: `${data.profile_completion ?? 0}%` }} /></div>
             {(data.profile_missing?.length ?? 0) > 0 && <p className="mt-2 text-sm text-slate-600">Still to add: {data.profile_missing!.join(", ")}. <Link to="/applicant/profile" className="font-medium text-brand-700 hover:underline">Complete profile</Link></p>}
           </Card>
-          {data.stats && (
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <StatCard label="Applications" value={data.stats.total_applications ?? 0} icon={FileText} to="/my-applications" tone="slate" />
-              <StatCard label="In progress" value={data.stats.under_review ?? 0} icon={ClipboardList} tone="amber" />
-              <StatCard label="Approved" value={data.stats.approved ?? 0} icon={CheckCircle2} />
-              <StatCard label="Shortlisted / selected" value={data.stats.shortlisted ?? 0} icon={CheckCircle2} />
-              <StatCard label="Not selected" value={data.stats.rejected ?? 0} icon={FileText} tone="slate" />
-            </div>
-          )}
           <Card className="p-6">
             <Link to="/jobs" className="inline-flex items-center gap-2 text-sm font-medium text-brand-700 hover:underline"><Briefcase className="size-4" /> Browse open positions</Link>
             <Link to="/notifications" className="mt-3 flex items-center gap-2 text-sm font-medium text-brand-700 hover:underline">
