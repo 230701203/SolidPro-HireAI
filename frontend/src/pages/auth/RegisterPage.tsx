@@ -10,6 +10,7 @@ import { api, errorMessage, fieldErrors } from "@/services/api";
 import { CharCount, LiveHint, PasswordChecklist } from "@/components/LiveChecks";
 import { mobileProblem } from "@/utils/mobile";
 import MobileInput from "@/components/MobileInput";
+import { clearReferral, readReferral, rememberReferral } from "@/utils/referral";
 import { LIMITS, emailProblem, emailSchema, nameProblem, nameSchema, passwordChecks } from "@/utils/validation";
 
 const schema = z
@@ -47,13 +48,17 @@ export default function RegisterPage() {
   const onSubmit = async (v: Form) => {
     setError(null);
     try {
+      const pending = readReferral();
       const { data } = await api.post<{ message: string }>("/auth/register", {
+        referral_token: pending?.token ?? undefined,
         full_name: v.full_name,
         email: v.email,
         mobile: v.mobile || null,
         password: v.password,
         accept_terms: v.accept_terms,
       });
+      // The invite is now attached to the new account; keep only where to send them after they sign in.
+      if (pending?.token) rememberReferral({ token: null, openingId: pending.openingId }); else clearReferral();
       setDone(data.message);
     } catch (e) {
       const fe = fieldErrors(e);

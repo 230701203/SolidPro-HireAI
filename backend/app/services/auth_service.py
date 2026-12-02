@@ -26,7 +26,7 @@ from app.models import (
 )
 from app.models.base import utcnow
 from app.schemas.auth import RegisterRequest
-from app.services import audit_service, email_service, notification_service
+from app.services import audit_service, email_service, notification_service, referral_service
 
 
 def normalize_email(email: str) -> str:
@@ -74,6 +74,14 @@ def register(db: Session, data: RegisterRequest, background: BackgroundTasks, re
         user.candidate_profile = CandidateProfile()
     db.add(user)
     db.flush()
+
+    if data.referral_token and user.role == Role.APPLICANT:
+        # A bad, expired or used invite never blocks registration; the person just is not attributed to a referrer.
+        try:
+            with db.begin_nested():
+                referral_service.claim(db, user, data.referral_token, request, commit=False)
+        except AppError:
+            pass
 
     send_verification_email(db, user, background)
     audit_service.log_action(

@@ -17,6 +17,7 @@ class RegisterRequest(BaseModel):
     password: str
     mobile: str | None = None
     accept_terms: bool
+    referral_token: str | None = Field(default=None, max_length=200)
 
     @field_validator("full_name")
     @classmethod

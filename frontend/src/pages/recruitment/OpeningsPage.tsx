@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Plus, Search } from "lucide-react";
+import { Plus, Search, Share2 } from "lucide-react";
 import { api, errorMessage } from "@/services/api";
 import { Button, Card, EmptyState, ErrorState, PageHeader, Pagination, Select, Spinner, TableWrap, TextInput, td, th, useDebounced } from "@/components/ui";
 import { OpeningStatusBadge } from "@/components/badges";
+import ShareDialog from "@/components/ShareDialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { formatDate } from "@/utils/format";
 import { EMPLOYMENT_LABELS, WORK_MODE_LABELS } from "@/utils/labels";
@@ -17,6 +18,7 @@ export default function OpeningsPage() {
   const [status, setStatus] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [page, setPage] = useState(1);
+  const [share, setShare] = useState<{ id: number; title: string } | null>(null);
   const debounced = useDebounced(search);
   useEffect(() => setPage(1), [debounced, status, categoryId]);
 
@@ -53,7 +55,7 @@ export default function OpeningsPage() {
         ) : (
           <>
             <TableWrap>
-              <thead><tr><th className={th}>Opening</th><th className={th}>Status</th><th className={th}>Deadline</th><th className={th}>Applications</th><th className={th}>Assigned to</th></tr></thead>
+              <thead><tr><th className={th}>Opening</th><th className={th}>Status</th><th className={th}>Deadline</th><th className={th}>Applications</th><th className={th}>Assigned to</th><th className={`${th} text-right`}>Share</th></tr></thead>
               <tbody>
                 {data.items.map((o) => (
                   <tr key={o.id} className="hover:bg-slate-50/60">
@@ -65,6 +67,7 @@ export default function OpeningsPage() {
                     <td className={td}>{formatDate(o.deadline)}</td>
                     <td className={`${td} tabular-nums`}>{o.applications_count}{o.pending_count > 0 && <span className="ml-1 text-xs text-amber-700">({o.pending_count} pending)</span>}</td>
                     <td className={`${td} text-slate-600`}>{o.assignees.length ? o.assignees.map((a) => a.full_name).join(", ") : <span className="text-slate-400">Unassigned</span>}</td>
+                    <td className={`${td} text-right`}>{o.is_open && <Button variant="secondary" aria-label={`Share ${o.title}`} onClick={() => setShare({ id: o.id, title: o.title })}><Share2 className="size-4" /> Share</Button>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -73,6 +76,7 @@ export default function OpeningsPage() {
           </>
         )}
       </Card>
+      {share && <ShareDialog openingId={share.id} openingTitle={share.title} onClose={() => setShare(null)} />}
     </>
   );
 }

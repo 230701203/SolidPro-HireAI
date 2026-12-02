@@ -16,6 +16,7 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { api } from "@/services/api";
 import ThemeToggle from "@/components/ThemeToggle";
+import { clearReferral, readReferral } from "@/utils/referral";
 import { ACCOUNT_LINKS, GROUP_ICONS, NAV, type NavItem } from "./navigation";
 import { RoleBadge } from "@/components/ui";
 
@@ -268,7 +269,26 @@ export default function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
 
+  const navigate = useNavigate();
+
   useEffect(() => setMobileOpen(false), [location.pathname]);
+
+  // A candidate who opened an invite link before signing in: attach the referral, then show them the position.
+  const role = user?.role;
+  useEffect(() => {
+    if (!role) return;
+    const pending = readReferral();
+    if (!pending) return;
+    if (role !== "applicant") { clearReferral(); return; }
+    if (location.pathname !== "/dashboard") return;
+    let cancelled = false;
+    void (async () => {
+      if (pending.token) { try { await api.post("/referrals/claim", { token: pending.token }); } catch { /* expired or used: they can still apply */ } }
+      clearReferral();
+      if (!cancelled) navigate(pending.openingId ? `/jobs/${pending.openingId}` : "/jobs", { replace: true });
+    })();
+    return () => { cancelled = true; };
+  }, [role, location.pathname, navigate]);
 
   if (!user) return null;
 

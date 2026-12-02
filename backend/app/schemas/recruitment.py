@@ -417,6 +417,7 @@ class ApplicationListItem(BaseModel):
     candidate_email: str
     submitted_at: datetime
     updated_at: datetime
+    referred_by: str | None = None  # staff only: name of the employee/admin who referred this candidate (information only)
 
 
 class ApplicationDetail(ApplicationListItem):

@@ -62,7 +62,7 @@ export default function ApplicationReviewPage() {
   const final = ["approved", "rejected", "withdrawn"].includes(a.status);
   return (
     <>
-      <PageHeader title={a.candidate_name} description={`Applied for ${a.opening_title} · ${formatDateTime(a.submitted_at)}`}
+      <PageHeader title={a.candidate_name} description={`Applied for ${a.opening_title} · ${formatDateTime(a.submitted_at)}${a.referred_by ? ` · Referred by ${a.referred_by}` : ""}`}
         actions={<Link to="/applications" className="text-sm text-brand-700 hover:underline">← All applications</Link>} />
       <div className="mb-4 flex flex-wrap items-center gap-3"><ApplicationStatusBadge status={a.status} />
         {a.can_review && !final && (

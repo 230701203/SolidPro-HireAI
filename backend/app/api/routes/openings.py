@@ -137,5 +137,5 @@ def opening_applications(
 
     _scoped(db, user, opening_id)
     st = ApplicationStatus(status) if status else None
-    items, total = application_service.list_applications(db, opening_id=opening_id, status=st, page=page, page_size=page_size)
+    items, total = application_service.list_applications(db, opening_id=opening_id, status=st, page=page, page_size=page_size, include_referrer=True)
     return make_page([ApplicationListItem(**i) for i in items], total, page, page_size)
