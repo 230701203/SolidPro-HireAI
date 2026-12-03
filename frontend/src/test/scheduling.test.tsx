@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -8,6 +8,7 @@ import { ToastProvider } from "@/components/Toast";
 import MyTestDetailPage from "@/pages/tests/MyTestDetailPage";
 import TestRunnerPage from "@/pages/tests/TestRunnerPage";
 import { api } from "@/services/api";
+import { stopCamera } from "@/proctoring/camera";
 import type { Invitation, TakeAttempt } from "@/types";
 
 const inv = (over: Partial<Invitation> = {}): Invitation => ({
@@ -25,18 +26,51 @@ function wrap(path: string, route: string, el: ReactElement) {
     </QueryClientProvider>,
   );
 }
-beforeEach(() => { vi.restoreAllMocks(); sessionStorage.clear(); });
+/** A fake webcam: getUserMedia resolves with a stream whose video track can be "unplugged" with fake.unplug(). */
+const fake = { ended: [] as (() => void)[], unplug() { this.ended.forEach((f) => f()); }, allow: true };
+function installCamera() {
+  fake.ended = []; fake.allow = true;
+  const track = { stop: vi.fn(), addEventListener: (_: string, f: () => void) => { fake.ended.push(f); } };
+  const stream = { getTracks: () => [track], getVideoTracks: () => [track] } as unknown as MediaStream;
+  Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: vi.fn(async () => { if (!fake.allow) throw new Error("denied"); return stream; }) } });
+}
+beforeEach(() => { vi.restoreAllMocks(); sessionStorage.clear(); stopCamera(); installCamera(); });
 
 describe("My test page", () => {
-  it("explains recording and the no-penalty policy, and needs consent before Start", async () => {
+  it("explains recording and the no-penalty policy, and needs agreement and a camera before Start", async () => {
     vi.spyOn(api, "get").mockResolvedValue({ data: inv() });
+    const post = vi.spyOn(api, "post").mockResolvedValue({ data: { id: 11, session_id: "s" } });
     wrap("/my-tests/5", "/my-tests/:id", <MyTestDetailPage />);
     expect(await screen.findByText(/speaking section/i)).toBeInTheDocument();
     expect(screen.getByText(/never fail or reject you automatically/i)).toBeInTheDocument();
     const start = screen.getByRole("button", { name: "Start test" });
     expect(start).toBeDisabled();
     await userEvent.click(screen.getByRole("checkbox"));
+    expect(start).toBeDisabled(); // agreed, but the camera is still off
+    await userEvent.click(screen.getByRole("button", { name: /Turn on camera/ }));
+    expect(await screen.findByText(/Your camera is on/)).toBeInTheDocument();
     expect(start).toBeEnabled();
+    await userEvent.click(start);
+    expect(post).toHaveBeenCalledWith("/test-invitations/5/start", { consent: true, camera_ready: true });
+  });
+  it("shows the instructions and keeps Start locked until they are agreed, even with the camera on", async () => {
+    vi.spyOn(api, "get").mockResolvedValue({ data: inv() });
+    wrap("/my-tests/5", "/my-tests/:id", <MyTestDetailPage />);
+    expect(await screen.findByRole("region", { name: "Important instructions" })).toHaveTextContent(/5 questions and lasts 45 minutes/);
+    expect(screen.getByText(/Tab switching is monitored/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Turn on camera/ }));
+    await screen.findByText(/Your camera is on/);
+    expect(screen.getByRole("button", { name: "Start test" })).toBeDisabled();
+    expect(screen.getByText(/Agree to the instructions to continue/)).toBeInTheDocument();
+  });
+  it("says what to do when the camera is blocked and does not allow starting", async () => {
+    fake.allow = false;
+    vi.spyOn(api, "get").mockResolvedValue({ data: inv() });
+    wrap("/my-tests/5", "/my-tests/:id", <MyTestDetailPage />);
+    await userEvent.click(await screen.findByRole("checkbox"));
+    await userEvent.click(screen.getByRole("button", { name: /Turn on camera/ }));
+    expect(await screen.findByText(/Camera access was blocked/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start test" })).toBeDisabled();
   });
   it("shows why the test cannot start yet and no start button", async () => {
     vi.spyOn(api, "get").mockResolvedValue({ data: inv({ can_start: false, start_blocked_reason: "The test opens on 20 Nov 2026." }) });
@@ -62,7 +96,7 @@ describe("My test page", () => {
 
 const attempt = (): TakeAttempt => ({
   id: 11, status: "in_progress", assessment_title: "Python Developer assessment", started_at: new Date().toISOString(),
-  deadline_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(), server_now: new Date().toISOString(), submitted_at: null, session_id: null, rs_record_seconds: 20,
+  deadline_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(), server_now: new Date().toISOString(), submitted_at: null, session_id: null, rs_record_seconds: 20, tab_switches: 0,
   sections: [
     { kind: "mcq", title: "MCQ", questions: [{ id: 1, section: "mcq", position: 1, text: "Which keyword defines a function?", options: [{ id: 2, text: "def" }, { id: 0, text: "func" }], marks: 1, selected: null, marked: false, plays_used: 0, plays_allowed: null, recordings_used: 0, recordings_allowed: null }] },
     { kind: "repeat_sentence", title: "Repeat the Sentence", questions: [{ id: 2, section: "repeat_sentence", position: 1, text: null, options: null, marks: 2, selected: null, marked: false, plays_used: 0, plays_allowed: 2, recordings_used: 0, recordings_allowed: 1 }] },
@@ -103,6 +137,7 @@ describe("Test runner", () => {
     hide(false);
     expect(await screen.findByText(/You left the test window/)).toBeInTheDocument();
     expect(screen.getByText(/1 time away so far/)).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Tab switches: 1" })).toHaveTextContent("Tab switches: 1");
     expect(screen.getByRole("timer")).toBeInTheDocument(); // still running, not submitted
     expect(post).not.toHaveBeenCalledWith(expect.stringContaining("/submit"), expect.anything(), expect.anything());
     await userEvent.click(screen.getByRole("button", { name: "Dismiss" }));
@@ -155,5 +190,51 @@ describe("Test runner", () => {
     vi.spyOn(api, "get").mockResolvedValue({ data: attempt() });
     render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={["/take/11"]}><ToastProvider><Routes><Route path="/take/:attemptId" element={<TestRunnerPage />} /></Routes></ToastProvider></MemoryRouter></QueryClientProvider>);
     expect(await screen.findByText(/does not hold the session/i)).toBeInTheDocument();
+  });
+});
+
+describe("Test runner: camera and tab switches", () => {
+  const open = () => { sessionStorage.setItem("hireai-attempt-session-11", "sess-1"); return wrap("/take/11", "/take/:attemptId", <TestRunnerPage />); };
+
+  it("shows the camera preview and the tab-switch count (continuing the server's count) in the header", async () => {
+    vi.spyOn(api, "get").mockResolvedValue({ data: { ...attempt(), tab_switches: 2 } });
+    open();
+    expect(await screen.findByText("Which keyword defines a function?")).toBeInTheDocument();
+    expect(screen.getByTestId("camera-preview")).toBeInTheDocument();
+    expect(screen.getByLabelText("Your camera preview")).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Tab switches: 2" })).toBeInTheDocument();
+  });
+
+  it("hides the questions while the camera is off and brings them back when it is turned on", async () => {
+    fake.allow = false;
+    vi.spyOn(api, "get").mockResolvedValue({ data: attempt() });
+    open();
+    expect(await screen.findByText("Your camera is off")).toBeInTheDocument();
+    expect(screen.queryByText("Which keyword defines a function?")).not.toBeInTheDocument();
+    expect(screen.getByRole("timer")).toBeInTheDocument(); // the clock keeps running
+    fake.allow = true;
+    await userEvent.click(screen.getByRole("button", { name: /Turn on camera/ }));
+    expect(await screen.findByText("Which keyword defines a function?")).toBeInTheDocument();
+  });
+
+  it("hides the questions and reports it when the camera is unplugged mid-test", async () => {
+    vi.spyOn(api, "get").mockResolvedValue({ data: attempt() });
+    const post = vi.spyOn(api, "post").mockResolvedValue({ data: {} });
+    open();
+    await screen.findByText("Which keyword defines a function?");
+    act(() => fake.unplug());
+    expect(await screen.findByText("Your camera is off")).toBeInTheDocument();
+    expect(screen.queryByText("Which keyword defines a function?")).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: /Turn on camera/ }));
+    expect(await screen.findByText("Which keyword defines a function?")).toBeInTheDocument();
+    expect(post).not.toHaveBeenCalledWith(expect.stringContaining("/submit"), expect.anything(), expect.anything()); // nothing is failed or submitted
+  });
+
+  it("has the instructions on the side panel", async () => {
+    vi.spyOn(api, "get").mockResolvedValue({ data: attempt() });
+    open();
+    await screen.findByText("Which keyword defines a function?");
+    expect(screen.getByText("Important instructions")).toBeInTheDocument();
+    expect(screen.getByText(/Tab switching is monitored/)).toBeInTheDocument();
   });
 });

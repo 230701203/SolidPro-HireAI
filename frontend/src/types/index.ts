@@ -480,7 +480,7 @@ export interface TakeQuestion {
 }
 export interface TakeAttempt {
   id: number; status: AttemptStatus; assessment_title: string; started_at: string; deadline_at: string; server_now: string; submitted_at: string | null;
-  session_id: string | null; rs_record_seconds: number | null; sections: { kind: string; title: string; questions: TakeQuestion[] }[];
+  session_id: string | null; rs_record_seconds: number | null; tab_switches: number; sections: { kind: string; title: string; questions: TakeQuestion[] }[];
 }
 
 /* ---- Phase 6: evaluation, results, interviews ---- */

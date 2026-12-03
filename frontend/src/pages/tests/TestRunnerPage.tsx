@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Mic, Volume2, WifiOff } from "lucide-react";
+import { Camera, EyeOff, Mic, Volume2, WifiOff } from "lucide-react";
 import { api, errorMessage } from "@/services/api";
 import { Alert, Button, Modal, Spinner } from "@/components/ui";
+import CameraPreview from "@/components/CameraPreview";
+import TestInstructions from "@/components/TestInstructions";
+import { stopCamera, useCamera } from "@/proctoring/camera";
+import type { FaceEventKind } from "@/proctoring/faceMonitor";
 import { sessionKey } from "./MyTestDetailPage";
 import type { TakeAttempt, TakeQuestion } from "@/types";
 
@@ -13,12 +17,14 @@ import type { TakeAttempt, TakeQuestion } from "@/types";
  * - Answers autosave in the background and are retried while offline.
  * - Copy, cut, paste, drag and the right-click menu are blocked while the test is open. This is a deterrent only:
  *   a browser cannot truly stop someone using another device or window.
+ * - The camera must be on to see the questions (a small preview and the tab-switch count sit in the header). The video
+ *   stays in the browser; face checks can plug in later through proctoring/faceMonitor.ts.
  * - A browser cannot prevent switching tabs. It can only notice it, so we show a warning when the applicant
  *   comes back and report it. Reports are for reviewers' context ONLY: nothing here ends the test or fails anyone.
  */
 
 type Answer = { selected: number | null; marked: boolean; seq: number };
-type ClientEventKind = "tab_hidden" | "tab_visible" | "copy" | "paste" | "offline" | "online" | "mic_denied" | "recording_failed";
+type ClientEventKind = "tab_hidden" | "tab_visible" | "copy" | "paste" | "offline" | "online" | "mic_denied" | "recording_failed" | "camera_on" | "camera_off" | "camera_denied" | FaceEventKind;
 
 function fmt(ms: number) {
   const s = Math.max(0, Math.ceil(ms / 1000));
@@ -166,6 +172,7 @@ export default function TestRunnerPage() {
     setQuestions(qs);
     setAnswers(Object.fromEntries(qs.filter((q) => q.options).map((q) => [q.id, { selected: q.selected, marked: q.marked, seq: 0 }])));
     setOffset(new Date(data.server_now).getTime() - Date.now());
+    setLeftCount(data.tab_switches ?? 0);
   }, [data]);
 
   useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 500); return () => window.clearInterval(t); }, []);
@@ -200,6 +207,21 @@ export default function TestRunnerPage() {
     try { await api.post(`/attempts/${id}/events`, { events: batch }, { headers }); } catch { /* informational only; never block the test */ }
   }, [closed, headers, id]);
   const report = useCallback((kind: ClientEventKind) => { events.current.push({ kind, at: new Date().toISOString() }); }, []);
+  // Camera: ask for it on entry (it was normally turned on on the previous page), hide the questions while it is off,
+  // and tell the reviewers when it goes off or on.
+  const camera = useCamera();
+  const lastCamera = useRef(camera.status);
+  useEffect(() => { if (!closed && camera.status === "idle") void camera.start(); }, [closed, camera.status, camera.start]);
+  useEffect(() => { if (closed) stopCamera(); }, [closed]);
+  useEffect(() => () => stopCamera(), []);
+  useEffect(() => {
+    const prev = lastCamera.current;
+    lastCamera.current = camera.status;
+    if (camera.status === "on") report("camera_on");
+    else if (camera.status === "lost" && prev === "on") report("camera_off");
+    else if (camera.status === "denied") report("camera_denied");
+  }, [camera.status, report]);
+
   useEffect(() => {
     const vis = () => {
       report(document.hidden ? "tab_hidden" : "tab_visible");
@@ -261,13 +283,17 @@ export default function TestRunnerPage() {
   const sectionTitle = data.sections.find((s) => s.kind === q.section)?.title ?? "";
   const answered = questions.filter((x) => (x.options ? answers[x.id]?.selected != null : x.recordings_used > 0)).length;
   const low = remaining < 5 * 60 * 1000;
+  const cameraOn = camera.status === "on";
+  const minutes = Math.round((deadline - new Date(data.started_at).getTime()) / 60000);
 
   return (
     <div className="min-h-screen select-none bg-slate-50">
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-white px-4 py-3">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3">
           <div><h1 className="text-base font-semibold text-slate-900">{data.assessment_title}</h1><p className="text-xs text-slate-500">{answered} of {questions.length} answered</p></div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className={`text-sm font-semibold ${leftCount > 0 ? "text-red-600" : "text-slate-600"}`} role="status" aria-label={`Tab switches: ${leftCount}`}>Tab switches: {leftCount}</span>
+            <CameraPreview stream={camera.stream} className="h-[54px] w-[72px]" onFaceEvent={report} />
             <span role="timer" aria-label="Time remaining" className={`rounded-md px-3 py-1 font-mono text-lg tabular-nums ${low ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-800"}`}>{fmt(remaining)}</span>
             <Button onClick={() => setConfirm(true)} loading={submitting}>Submit test</Button>
           </div>
@@ -275,6 +301,21 @@ export default function TestRunnerPage() {
       </header>
       {notice && <div className="flex items-center justify-center gap-3 bg-amber-100 px-4 py-2 text-center text-sm text-amber-900" role="alert">{notice}{leftCount > 0 && <span className="text-xs">({leftCount} time{leftCount === 1 ? "" : "s"} away so far)</span>}<button type="button" onClick={() => setNotice(null)} className="rounded px-2 text-xs font-medium underline">Dismiss</button></div>}
       {offline && <div className="bg-amber-100 px-4 py-2 text-center text-sm text-amber-900" role="alert"><WifiOff className="mr-1 inline size-4" /> You appear to be offline. Your answers are kept here and will be saved when the connection returns. Keep this page open.</div>}
+      {!cameraOn ? (
+        <div className="mx-auto max-w-xl p-6">
+          <div className="rounded-xl border border-slate-200 bg-white p-6 text-center shadow-sm" role="alert">
+            <EyeOff className="mx-auto size-8 text-red-600" aria-hidden />
+            <h2 className="mt-3 text-lg font-semibold text-slate-900">{camera.status === "requesting" ? "Waiting for your camera…" : "Your camera is off"}</h2>
+            <p className="mt-2 text-sm text-slate-600">
+              {camera.status === "requesting" ? "Allow camera access if your browser asks."
+                : camera.status === "denied" ? "Camera access was blocked. Allow the camera in your browser's address bar, then turn it on."
+                : camera.status === "unsupported" ? "This browser cannot use a camera. Open the test in a current version of Chrome, Edge or Safari."
+                : "The questions are hidden while your camera is off. Turn it on to continue. The timer keeps running."}
+            </p>
+            {camera.status !== "requesting" && camera.status !== "unsupported" && <Button className="mt-4" onClick={() => void camera.start()}><Camera className="size-4" /> Turn on camera</Button>}
+          </div>
+        </div>
+      ) : (
       <div className="mx-auto grid max-w-5xl gap-6 p-4 lg:grid-cols-[1fr_16rem]">
         <main className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{sectionTitle} · question {q.position} · {q.marks} mark{q.marks === 1 ? "" : "s"}</p>
@@ -315,9 +356,13 @@ export default function TestRunnerPage() {
             })}
           </div>
           <p className="mt-3 text-xs text-slate-500">Green = answered. Underlined = marked for review.</p>
-          <p className="mt-3 text-xs text-slate-500">Copy and paste are turned off. Leaving this tab is recorded for the reviewers; it cannot be blocked, and it does not fail your test automatically.</p>
+          <details className="mt-4 border-t border-slate-100 pt-3">
+            <summary className="cursor-pointer text-sm font-semibold text-red-700">Important instructions</summary>
+            <div className="mt-2"><TestInstructions hideTitle compact questions={questions.length} minutes={minutes} /></div>
+          </details>
         </aside>
       </div>
+      )}
       <Modal open={confirm} onClose={() => setConfirm(false)} title="Submit your test?"
         footer={<><Button variant="secondary" onClick={() => setConfirm(false)}>Keep working</Button><Button loading={submitting} onClick={() => void submit()}>Submit now</Button></>}>
         <p className="text-sm text-slate-700">You answered {answered} of {questions.length} questions{questions.some((x) => answers[x.id]?.marked) ? " and some are marked for review" : ""}. You cannot change your answers after submitting.</p>
