@@ -74,7 +74,8 @@ class AlternativeResponse(BaseModel):
 
 
 class StartRequest(BaseModel):
-    consent: bool
+    consent: bool  # the candidate read and accepted the test instructions
+    camera_ready: bool = False  # the browser reported a live camera before the test was opened
 
 
 class RescheduleOut(BaseModel):
@@ -211,6 +212,7 @@ class AttemptOut(BaseModel):
     submitted_at: datetime | None
     session_id: str | None  # given back only when the attempt was just opened / resumed
     rs_record_seconds: int | None
+    tab_switches: int = 0  # times the browser reported the test tab as hidden (informational)
     sections: list[TakeSection]
 
 
@@ -239,7 +241,9 @@ class PlayOut(BaseModel):
 
 
 class ClientEvent(BaseModel):
-    kind: Literal["tab_hidden", "tab_visible", "copy", "paste", "offline", "online", "mic_denied", "recording_failed", "fullscreen_exit"]
+    kind: Literal["tab_hidden", "tab_visible", "copy", "paste", "offline", "online", "mic_denied", "recording_failed", "fullscreen_exit",
+                  # camera presence; the last two are reserved for the face-monitoring step that will be added later
+                  "camera_on", "camera_off", "camera_denied", "no_face", "multiple_faces"]
     at: datetime | None = None
     detail: str | None = Field(default=None, max_length=200)
 

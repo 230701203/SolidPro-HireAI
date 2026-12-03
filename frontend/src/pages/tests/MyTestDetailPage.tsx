@@ -1,10 +1,14 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage } from "@/services/api";
+import { Camera } from "lucide-react";
 import { Alert, Badge, Button, Card, ErrorState, Field, Modal, PageHeader, Spinner, Textarea, TextInput } from "@/components/ui";
 import { ScheduleStatusBadge, localToIso } from "@/components/ScheduleBadge";
 import { useToast } from "@/components/Toast";
+import CameraPreview from "@/components/CameraPreview";
+import TestInstructions from "@/components/TestInstructions";
+import { stopCamera, useCamera } from "@/proctoring/camera";
 import { formatDateTime, humanize } from "@/utils/format";
 import type { Invitation, TakeAttempt } from "@/types";
 
@@ -20,6 +24,10 @@ export default function MyTestDetailPage() {
   const [reason, setReason] = useState("");
   const [preferred, setPreferred] = useState("");
   const [err, setErr] = useState<string | null>(null);
+  const camera = useCamera();
+  const started = useRef(false);
+  // A camera turned on here carries into the test; leaving this page any other way switches it off again.
+  useEffect(() => () => { if (!started.current) stopCamera(); }, []);
 
   const { data: t, isLoading, error, refetch } = useQuery({ queryKey: ["my-test", Number(id)], queryFn: async () => (await api.get<Invitation>(`/test-invitations/${id}`)).data });
   const set = (d: Invitation) => { qc.setQueryData(["my-test", Number(id)], d); void qc.invalidateQueries({ queryKey: ["my-tests"] }); };
@@ -35,8 +43,9 @@ export default function MyTestDetailPage() {
     onSuccess: set, onError: (e) => setErr(errorMessage(e)),
   });
   const start = useMutation({
-    mutationFn: async () => (await api.post<TakeAttempt>(`/test-invitations/${id}/start`, { consent })).data,
+    mutationFn: async () => (await api.post<TakeAttempt>(`/test-invitations/${id}/start`, { consent, camera_ready: camera.status === "on" })).data,
     onSuccess: (a) => {
+      started.current = true;
       try { sessionStorage.setItem(sessionKey(a.id), a.session_id ?? ""); } catch { /* private mode: the runner will ask to resume from here */ }
       navigate(`/take/${a.id}`);
     },
@@ -81,15 +90,41 @@ export default function MyTestDetailPage() {
         </Card>
       )}
 
+      {(t.can_accept || t.can_start || resuming) && (
+        <Card className="mb-6 p-5">
+          <TestInstructions questions={t.sections.reduce((n, x) => n + x.questions, 0)} minutes={t.duration_minutes} />
+        </Card>
+      )}
+
       <Card className="p-5">
         {t.can_accept && <div className="mb-4"><Button loading={accept.isPending} onClick={() => { setErr(null); accept.mutate(); }}>Accept invitation</Button></div>}
         {(t.can_start || resuming) && (
-          <div className="space-y-3">
-            <label className="flex items-start gap-2 text-sm text-slate-700">
-              <input type="checkbox" className="mt-0.5 size-4" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-              <span>I understand the test is timed, my answers and spoken recordings are stored for assessment, and I agree to these conditions.</span>
-            </label>
-            <Button disabled={!consent} loading={start.isPending} onClick={() => { setErr(null); start.mutate(); }}>{resuming ? "Resume test" : "Start test"}</Button>
+          <div className="space-y-5">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-900">1. Agree to the instructions</h2>
+              <label className="mt-2 flex items-start gap-2 text-sm text-slate-700">
+                <input type="checkbox" className="mt-0.5 size-4" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+                <span>I have read and agree to the instructions above. I understand the test is timed, my answers{t.has_repeat_sentence ? " and spoken recordings" : ""} are stored for assessment, and my camera must stay on.</span>
+              </label>
+            </div>
+            <div>
+              <h2 className="text-sm font-semibold text-slate-900">2. Turn on your camera</h2>
+              <div className="mt-2 flex flex-wrap items-center gap-4">
+                <CameraPreview stream={camera.stream} className="h-[90px] w-[120px]" />
+                <div className="space-y-2 text-sm">
+                  {camera.status === "on"
+                    ? <p className="font-medium text-emerald-700" role="status">Your camera is on. Keep your face visible and your surroundings well lit.</p>
+                    : <Button variant="secondary" loading={camera.status === "requesting"} onClick={() => { setErr(null); void camera.start(); }}><Camera className="size-4" /> Turn on camera</Button>}
+                  {camera.status === "denied" && <p className="text-red-700" role="alert">Camera access was blocked. Allow the camera in your browser's address bar, then try again.</p>}
+                  {camera.status === "unsupported" && <p className="text-red-700" role="alert">This browser cannot use a camera. Please use a current version of Chrome, Edge or Safari.</p>}
+                  {camera.status === "lost" && <p className="text-red-700" role="alert">Your camera was turned off or disconnected. Turn it on again to continue.</p>}
+                </div>
+              </div>
+            </div>
+            <div>
+              <Button disabled={!consent || camera.status !== "on"} loading={start.isPending} onClick={() => { setErr(null); start.mutate(); }}>{resuming ? "Resume test" : "Start test"}</Button>
+              {(!consent || camera.status !== "on") && <p className="mt-2 text-xs text-slate-500">{!consent ? "Agree to the instructions" : "Turn on your camera"}{!consent && camera.status !== "on" ? " and turn on your camera" : ""} to continue.</p>}
+            </div>
           </div>
         )}
         {!t.can_start && !resuming && t.start_blocked_reason && t.status !== "invited" && <p className="text-sm text-slate-600">{t.start_blocked_reason}</p>}
