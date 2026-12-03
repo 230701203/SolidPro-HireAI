@@ -57,8 +57,8 @@ def case(admin):
     return admin, ap, a, d, s
 
 
-def start(ap, s, consent=True):
-    return ap.post(f"/api/test-invitations/{s['id']}/start", json={"consent": consent})
+def start(ap, s, consent=True, camera_ready=True):
+    return ap.post(f"/api/test-invitations/{s['id']}/start", json={"consent": consent, "camera_ready": camera_ready})
 
 
 def accepted_start(ap, s):
@@ -420,6 +420,26 @@ def test_client_events_are_recorded_for_context_and_change_nothing(case):
     assert len(client) == 6 and all(e["kind"].startswith("client_") for e in client)
     assert ap.post(f"/api/attempts/{att['id']}/events", headers=sess(att), json={"events": [{"kind": "copy"}] * 51}).status_code == 422
     assert ap.post(f"/api/attempts/{att['id']}/submit", headers=sess(att)).json()["submit_reason"] == "manual"
+
+
+def test_start_needs_agreement_and_a_camera_and_counts_tab_switches(case):
+    admin, ap, a, d, s = case
+    assert ap.post(f"/api/test-invitations/{s['id']}/accept").status_code == 200
+    r = start(ap, s, consent=False)
+    assert r.status_code == 422 and r.json()["error"]["code"] == "consent_required"
+    r = start(ap, s, camera_ready=False)
+    assert r.status_code == 422 and r.json()["error"]["code"] == "camera_required"
+    assert ap.post(f"/api/test-invitations/{s['id']}/start", json={"consent": True}).json()["error"]["code"] == "camera_required"  # camera_ready defaults to false
+    att = start(ap, s).json()
+    assert att["tab_switches"] == 0
+    ev = lambda *kinds: ap.post(f"/api/attempts/{att['id']}/events", headers=sess(att), json={"events": [{"kind": k} for k in kinds]})  # noqa: E731
+    assert ev("tab_hidden", "tab_visible", "tab_hidden", "camera_off", "camera_on", "camera_denied").json() == {"recorded": 6}
+    assert ap.get(f"/api/attempts/{att['id']}").json()["tab_switches"] == 2
+    resumed = start(ap, s).json()  # resuming also needs the camera, and keeps the count
+    assert resumed["tab_switches"] == 2 and resumed["id"] == att["id"]
+    assert start(ap, s, camera_ready=False).status_code == 422
+    kinds = {e["kind"] for e in admin.get(f"/api/schedules/{s['id']}").json()["events"]}
+    assert {"client_camera_off", "client_camera_on", "client_camera_denied", "attempt_started"} <= kinds
 
 
 # ------------------------------------------------------------------ reschedule

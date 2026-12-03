@@ -130,10 +130,13 @@ def _writable(db: Session, att: TestAttempt, sch: AssessmentSchedule, session_id
 
 # ---- start / read --------------------------------------------------------------------------------
 
-def start(db: Session, user: User, sch: AssessmentSchedule, consent: bool, request: Request) -> AttemptOut:
+def start(db: Session, user: User, sch: AssessmentSchedule, consent: bool, request: Request, camera_ready: bool = False) -> AttemptOut:
     sched.require_candidate(db, user, sch)
     if not consent:
-        raise AppError(422, "consent_required", "You must agree to the recording and test conditions to start.", fields={"consent": "Consent is required."})
+        raise AppError(422, "consent_required", "You must read and agree to the test instructions to start.", fields={"consent": "Agreement is required."})
+    if not camera_ready:
+        # The browser's word only (a server cannot see the camera); the runner re-checks it continuously and reports changes.
+        raise AppError(422, "camera_required", "Turn on your camera before starting the test.", fields={"camera_ready": "The camera must be on."})
     sched.refresh_status(db, sch)
     now = utcnow()
     att = db.scalar(select(TestAttempt).where(TestAttempt.schedule_id == sch.id).with_for_update())
@@ -145,7 +148,7 @@ def start(db: Session, user: User, sch: AssessmentSchedule, consent: bool, reque
             db.commit()
             raise AppError(409, "time_up", "Time is up. Your test was submitted automatically.")
         att.session_id = secrets.token_urlsafe(24)  # resume: the newest window owns the attempt
-        sched.log_event(db, sch, "attempt_resumed", actor=user, attempt_id=att.id)
+        sched.log_event(db, sch, "attempt_resumed", actor=user, attempt_id=att.id, details={"camera_ready": True})
         db.commit()
         return attempt_out(db, att, sch, include_session=True)
     if sch.status != ScheduleStatus.ACCEPTED:
@@ -162,7 +165,7 @@ def start(db: Session, user: User, sch: AssessmentSchedule, consent: bool, reque
     db.add(att)
     sch.status = ScheduleStatus.IN_PROGRESS
     db.flush()
-    sched.log_event(db, sch, "attempt_started", actor=user, attempt_id=att.id, details={"consent": True})
+    sched.log_event(db, sch, "attempt_started", actor=user, attempt_id=att.id, details={"consent": True, "camera_ready": True})
     audit_service.log_action(db, "attempt.started", actor=user, entity_type="test_attempt", entity_id=att.id, request=request)
     db.commit()
     return attempt_out(db, att, sch, include_session=True)
@@ -173,7 +176,8 @@ def attempt_out(db: Session, att: TestAttempt, sch: AssessmentSchedule, *, inclu
     assessment = db.get(Assessment, sch.assessment_id)
     now = utcnow()
     base = dict(id=att.id, status=att.status, assessment_title=assessment.title if assessment else snap.get("title", ""), started_at=att.started_at,
-                deadline_at=att.deadline_at, server_now=now, submitted_at=att.submitted_at, session_id=att.session_id if include_session else None)
+                deadline_at=att.deadline_at, server_now=now, submitted_at=att.submitted_at, session_id=att.session_id if include_session else None,
+                tab_switches=db.scalar(select(func.count()).select_from(ScheduleEvent).where(ScheduleEvent.attempt_id == att.id, ScheduleEvent.kind == "client_tab_hidden")) or 0)
     rs = _rs_settings(snap)
     if att.status == AttemptStatus.SUBMITTED:
         return AttemptOut(**base, rs_record_seconds=rs["rs_record_seconds"], sections=[])  # nothing is re-exposed after submission

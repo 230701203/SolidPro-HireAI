@@ -49,7 +49,7 @@ def respond(schedule_id: int, request_id: int, data: AlternativeResponse, reques
 
 @router.post("/test-invitations/{schedule_id}/start", response_model=AttemptOut, dependencies=[Depends(rate_limit("attempt_start", 20, 600))])
 def start(schedule_id: int, data: StartRequest, request: Request, user: CurrentUser, db: DbSession):
-    return attempts.start(db, user, svc.my_invitation(db, user, schedule_id), data.consent, request)
+    return attempts.start(db, user, svc.my_invitation(db, user, schedule_id), data.consent, request, data.camera_ready)
 
 
 @router.get("/attempts/{attempt_id}", response_model=AttemptOut)
