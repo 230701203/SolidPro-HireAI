@@ -110,6 +110,20 @@ class AttemptSummary(BaseModel):
     recordings: int
 
 
+class MonitoringSummary(BaseModel):
+    """Counts of browser-reported events during the attempt. Context for a human reviewer, never grounds for automatic rejection."""
+    tab_switches: int = 0
+    camera_off: int = 0
+    camera_denied: int = 0
+    copy_paste: int = 0
+    offline: int = 0
+    fullscreen_exits: int = 0
+    mic_problems: int = 0
+    face_events: int = 0
+    flagged: bool = False
+    flag_reasons: list[str] = []
+
+
 class ScheduleListItem(BaseModel):
     id: int
     application_id: int
@@ -122,6 +136,7 @@ class ScheduleListItem(BaseModel):
     duration_minutes: int
     pending_reschedule: bool
     attempt_status: AttemptStatus | None
+    monitoring_flagged: bool = False  # the attempt crossed a review threshold (see MonitoringSummary)
 
 
 class ScheduleDetail(ScheduleListItem):
@@ -140,6 +155,7 @@ class ScheduleDetail(ScheduleListItem):
     can_edit: bool
     can_manage: bool
     evaluation_id: int | None = None
+    monitoring: MonitoringSummary | None = None
     invite_link: str | None = None  # present only in the response that created / resent the invitation
 
 

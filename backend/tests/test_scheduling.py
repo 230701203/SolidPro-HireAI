@@ -442,6 +442,29 @@ def test_start_needs_agreement_and_a_camera_and_counts_tab_switches(case):
     assert {"client_camera_off", "client_camera_on", "client_camera_denied", "attempt_started"} <= kinds
 
 
+def test_monitoring_summary_flags_for_review_but_never_changes_the_attempt(case):
+    admin, ap, a, d, s = case
+    assert ap.post(f"/api/test-invitations/{s['id']}/accept").status_code == 200
+    assert admin.get(f"/api/schedules/{s['id']}").json()["monitoring"] is None  # nothing to summarise before an attempt
+    att = start(ap, s).json()
+    post = lambda *kinds: ap.post(f"/api/attempts/{att['id']}/events", headers=sess(att), json={"events": [{"kind": k} for k in kinds]})  # noqa: E731
+    post("tab_hidden", "tab_visible", "tab_hidden", "copy", "camera_off")
+    m = admin.get(f"/api/schedules/{s['id']}").json()["monitoring"]
+    assert (m["tab_switches"], m["copy_paste"], m["camera_off"]) == (2, 1, 1)
+    assert m["flagged"] is False and m["flag_reasons"] == []
+    assert all(i["monitoring_flagged"] is False for i in admin.get("/api/schedules").json()["items"])
+
+    post("tab_hidden", "tab_hidden", "tab_hidden", "camera_off", "camera_off")  # 5 tab switches, 3 camera-off: both thresholds reached
+    d2 = admin.get(f"/api/schedules/{s['id']}").json()
+    assert d2["monitoring"]["flagged"] is True
+    assert any("left the test tab: 5" in r for r in d2["monitoring"]["flag_reasons"]) and any("camera turned off: 3" in r for r in d2["monitoring"]["flag_reasons"])
+    assert d2["monitoring_flagged"] is True
+    assert [i for i in admin.get("/api/schedules").json()["items"] if i["id"] == s["id"]][0]["monitoring_flagged"] is True
+    # Flagged is information only: the attempt carries on and can still be submitted normally.
+    assert ap.get(f"/api/attempts/{att['id']}").json()["status"] == "in_progress"
+    assert ap.get(f"/api/attempts/{att['id']}").json()["tab_switches"] == 5
+
+
 # ------------------------------------------------------------------ reschedule
 
 def test_reschedule_request_then_approve_applies_the_new_window(admin):

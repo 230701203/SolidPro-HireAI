@@ -92,6 +92,7 @@ export default function MyTestDetailPage() {
 
       {(t.can_accept || t.can_start || resuming) && (
         <Card className="mb-6 p-5">
+          <p className="mb-3 text-sm text-slate-600">Want to be sure your setup works? <Link to="/system-check" className="font-medium text-brand-700 hover:underline">Run the system check</Link> before you begin.</p>
           <TestInstructions questions={t.sections.reduce((n, x) => n + x.questions, 0)} minutes={t.duration_minutes} />
         </Card>
       )}

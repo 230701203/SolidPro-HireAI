@@ -457,14 +457,18 @@ export interface RescheduleItem {
 }
 export interface ScheduleListItem {
   id: number; application_id: number; candidate_name: string; opening_title: string; assessment_title: string; status: ScheduleStatus;
-  window_start: string; window_end: string; duration_minutes: number; pending_reschedule: boolean; attempt_status: AttemptStatus | null;
+  window_start: string; window_end: string; duration_minutes: number; pending_reschedule: boolean; attempt_status: AttemptStatus | null; monitoring_flagged: boolean;
+}
+export interface MonitoringSummary {
+  tab_switches: number; camera_off: number; camera_denied: number; copy_paste: number; offline: number; fullscreen_exits: number;
+  mic_problems: number; face_events: number; flagged: boolean; flag_reasons: string[];
 }
 export interface ScheduleDetail extends ScheduleListItem {
   assessment_id: number; version: number; is_mock: boolean; instructions: string | null; link_expires_at: string; accepted_at: string | null;
   cancelled_at: string | null; cancel_reason: string | null; candidate_email: string; reschedules: RescheduleItem[];
   events: { id: number; kind: string; client_reported: boolean; details: Record<string, unknown> | null; created_at: string }[];
   attempt: { id: number; status: AttemptStatus; started_at: string; deadline_at: string; submitted_at: string | null; submit_reason: string | null; answered: number; total_questions: number; recordings: number } | null;
-  can_edit: boolean; can_manage: boolean; evaluation_id: number | null; invite_link: string | null;
+  can_edit: boolean; can_manage: boolean; evaluation_id: number | null; invite_link: string | null; monitoring: MonitoringSummary | null;
 }
 export interface RecordingItem { id: number; question_id: number; attempt_no: number; size_bytes: number; duration_ms: number | null; mime: string; created_at: string }
 export interface Invitation {

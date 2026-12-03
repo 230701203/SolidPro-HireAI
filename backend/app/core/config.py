@@ -37,6 +37,13 @@ class Settings(BaseSettings):
     smtp_from: str = "Solid HIRE <no-reply@solidpro.example>"
     support_email: str = "hr-support@solidpro.example"
 
+    # Review flags for browser-reported test events. A test at or above a threshold is marked "needs a closer look" for a human
+    # reviewer; it never fails, rejects or changes the score of a test. Set a threshold to 0 to switch that flag off.
+    monitoring_tab_switch_flag: int = 5
+    monitoring_camera_off_flag: int = 3
+    monitoring_copy_paste_flag: int = 5
+    monitoring_face_event_flag: int = 3
+
     upload_dir: str = "./storage"
     max_upload_mb: int = 5
     bulk_max_files: int = 50  # files per bulk batch

@@ -42,6 +42,7 @@ from app.models import (
 )
 from app.models.base import utcnow
 from app.schemas.scheduling import (
+    MonitoringSummary,
     AttemptSummary,
     EventOut,
     InvitationOut,
@@ -293,12 +294,37 @@ def _rows_query(db: Session, user: User):
     return q
 
 
+def monitoring_summary(db: Session, sch: AssessmentSchedule) -> MonitoringSummary:
+    """Count the browser-reported events of this schedule's attempt and mark it for review when a threshold is reached."""
+    rows = dict(db.execute(
+        select(ScheduleEvent.kind, func.count()).where(ScheduleEvent.schedule_id == sch.id, ScheduleEvent.client_reported.is_(True)).group_by(ScheduleEvent.kind)
+    ).all())
+    n = lambda *kinds: sum(rows.get(k, 0) for k in kinds)  # noqa: E731
+    m = MonitoringSummary(
+        tab_switches=n("client_tab_hidden"), camera_off=n("client_camera_off"), camera_denied=n("client_camera_denied"),
+        copy_paste=n("client_copy", "client_paste"), offline=n("client_offline"), fullscreen_exits=n("client_fullscreen_exit"),
+        mic_problems=n("client_mic_denied", "client_recording_failed"), face_events=n("client_no_face", "client_multiple_faces"),
+    )
+    s = get_settings()
+    for count, limit, label in (
+        (m.tab_switches, s.monitoring_tab_switch_flag, "left the test tab"),
+        (m.camera_off, s.monitoring_camera_off_flag, "camera turned off"),
+        (m.copy_paste, s.monitoring_copy_paste_flag, "copy or paste attempts"),
+        (m.face_events, s.monitoring_face_event_flag, "face not clearly visible"),
+    ):
+        if limit > 0 and count >= limit:
+            m.flag_reasons.append(f"{label}: {count} time{'s' if count != 1 else ''} (flag at {limit})")
+    m.flagged = bool(m.flag_reasons)
+    return m
+
+
 def _list_item(db: Session, sch, app, opening, cand_user, assessment) -> ScheduleListItem:
     pending = db.scalar(select(func.count()).select_from(RescheduleRequest).where(RescheduleRequest.schedule_id == sch.id, RescheduleRequest.status == RescheduleStatus.PENDING)) or 0
     att = _attempt(db, sch)
     return ScheduleListItem(id=sch.id, application_id=app.id, candidate_name=cand_user.full_name, opening_title=opening.title, assessment_title=assessment.title,
                             status=sch.status, window_start=sch.window_start, window_end=sch.window_end, duration_minutes=sch.duration_minutes,
-                            pending_reschedule=bool(pending), attempt_status=att.status if att else None)
+                            pending_reschedule=bool(pending), attempt_status=att.status if att else None,
+                            monitoring_flagged=monitoring_summary(db, sch).flagged if att else False)
 
 
 def list_schedules(db: Session, user: User, *, status: str | None, application_id: int | None, search: str | None, page: int, page_size: int):
@@ -352,7 +378,7 @@ def detail(db: Session, user: User, sch: AssessmentSchedule) -> ScheduleDetail:
         link_expires_at=sch.link_expires_at, accepted_at=sch.accepted_at, cancelled_at=sch.cancelled_at, cancel_reason=sch.cancel_reason,
         candidate_email=cand_user.email, reschedules=_reschedules(db, sch),
         events=[EventOut(id=e.id, kind=e.kind, client_reported=e.client_reported, details=e.details, created_at=e.created_at) for e in events],
-        attempt=attempt_summary(db, sch), can_edit=editable, can_manage=True,
+        attempt=attempt_summary(db, sch), can_edit=editable, can_manage=True, monitoring=monitoring_summary(db, sch) if _attempt(db, sch) else None,
         evaluation_id=db.scalar(select(EvaluationResult.id).join(TestAttempt, TestAttempt.id == EvaluationResult.attempt_id).where(TestAttempt.schedule_id == sch.id)),
     )
 
