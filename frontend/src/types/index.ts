@@ -458,7 +458,7 @@ export interface RescheduleItem {
 }
 export interface ScheduleListItem {
   id: number; application_id: number; candidate_name: string; opening_title: string; assessment_title: string; status: ScheduleStatus;
-  window_start: string; window_end: string; duration_minutes: number; pending_reschedule: boolean; attempt_status: AttemptStatus | null; monitoring_flagged: boolean; is_redo: boolean;
+  window_start: string; window_end: string; duration_minutes: number; pending_reschedule: boolean; attempt_status: AttemptStatus | null; monitoring_flagged: boolean;
 }
 export interface MonitoringSummary {
   tab_switches: number; camera_off: number; camera_denied: number; copy_paste: number; offline: number; fullscreen_exits: number;
@@ -470,7 +470,6 @@ export interface ScheduleDetail extends ScheduleListItem {
   events: { id: number; kind: string; client_reported: boolean; details: Record<string, unknown> | null; created_at: string }[];
   attempt: { id: number; status: AttemptStatus; started_at: string; deadline_at: string; submitted_at: string | null; submit_reason: string | null; answered: number; total_questions: number; recordings: number } | null;
   can_edit: boolean; can_manage: boolean; evaluation_id: number | null; invite_link: string | null; monitoring: MonitoringSummary | null;
-  redo_of_id: number | null; redo_reason: string | null; redone_as_id: number | null; can_redo: boolean;
 }
 export interface RecordingItem { id: number; question_id: number; attempt_no: number; size_bytes: number; duration_ms: number | null; mime: string; created_at: string }
 export interface Invitation {

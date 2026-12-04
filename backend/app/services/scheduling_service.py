@@ -47,7 +47,6 @@ from app.schemas.scheduling import (
     EventOut,
     InvitationOut,
     InvitationSection,
-    RedoRequest,
     RescheduleDecision,
     RescheduleIn,
     RescheduleOut,
@@ -164,7 +163,7 @@ def _send_invitation(db: Session, background: BackgroundTasks | None, sch: Asses
     user = application_service.applicant_user(db, app)
     opening = db.get(JobOpening, app.opening_id)
     title = opening.title if opening else "your application"
-    verb = {"created": "invited to", "resent": "reminded about", "rescheduled": "given a new time for", "redo": "invited to retake"}[kind]
+    verb = {"created": "invited to", "resent": "reminded about", "rescheduled": "given a new time for"}[kind]
     notification_service.notify(db, user.id, "test_invitation", "Online assessment scheduled",
                                 f"You were {verb} the online assessment for “{title}”. Window: {_fmt(sch.window_start)} to {_fmt(sch.window_end)}.",
                                 f"/my-tests/{sch.id}")
@@ -185,31 +184,6 @@ def _send_invitation(db: Session, background: BackgroundTasks | None, sch: Asses
 
 
 def create_schedule(db: Session, user: User, data: ScheduleCreate, request: Request, background: BackgroundTasks | None) -> ScheduleDetail:
-    return _create_schedule(db, user, data, request, background)
-
-
-REDOABLE = (ScheduleStatus.COMPLETED, ScheduleStatus.EXPIRED)
-
-
-def _redone_as(db: Session, sch: AssessmentSchedule) -> AssessmentSchedule | None:
-    return db.scalar(select(AssessmentSchedule).where(AssessmentSchedule.redo_of_id == sch.id, AssessmentSchedule.status != ScheduleStatus.CANCELLED).order_by(AssessmentSchedule.id.desc()))
-
-
-def redo_schedule(db: Session, user: User, sch: AssessmentSchedule, data: RedoRequest, request: Request, background: BackgroundTasks | None) -> ScheduleDetail:
-    """A new invitation for a test that was finished or missed. The old schedule, attempt and result stay as they were."""
-    require_staff(db, user, sch)
-    refresh_status(db, sch)
-    if sch.status not in REDOABLE:
-        raise AppError(409, "not_redoable", "Only a finished or missed test can be redone. Edit or cancel an upcoming schedule instead.")
-    if _redone_as(db, sch) is not None:
-        raise AppError(409, "already_redone", "This test has already been redone. Open the newer schedule.")
-    create = ScheduleCreate(application_id=sch.application_id, window_start=data.window_start, window_end=data.window_end,
-                            duration_minutes=data.duration_minutes or sch.duration_minutes, instructions=data.instructions, link_expires_at=data.link_expires_at)
-    return _create_schedule(db, user, create, request, background, redo_of=sch, reason=data.reason)
-
-
-def _create_schedule(db: Session, user: User, data: ScheduleCreate, request: Request, background: BackgroundTasks | None,
-                     *, redo_of: AssessmentSchedule | None = None, reason: str | None = None) -> ScheduleDetail:
     app = application_service.get_application(db, data.application_id)
     require_staff(db, user, application=app)
     if app.status != ApplicationStatus.APPROVED:
@@ -234,16 +208,13 @@ def _create_schedule(db: Session, user: User, data: ScheduleCreate, request: Req
     token, digest = _new_token()
     sch = AssessmentSchedule(application_id=app.id, assessment_id=assessment.id, version_id=version.id, candidate_id=app.candidate_id,
                              window_start=data.window_start, window_end=data.window_end, duration_minutes=duration, instructions=data.instructions,
-                             link_expires_at=expires, token_hash=digest, created_by=user.id,
-                             redo_of_id=redo_of.id if redo_of else None, redo_reason=reason)
+                             link_expires_at=expires, token_hash=digest, created_by=user.id)
     db.add(sch)
     db.flush()
-    log_event(db, sch, "redo_created" if redo_of else "created", actor=user, details={"version": version.version, **({"redo_of": redo_of.id, "reason": reason} if redo_of else {})})
-    if redo_of:
-        log_event(db, redo_of, "redo_scheduled", actor=user, details={"new_schedule": sch.id, "reason": reason})
-    _send_invitation(db, background, sch, token, kind="redo" if redo_of else "created")
-    audit_service.log_action(db, "schedule.redo" if redo_of else "schedule.created", actor=user, entity_type="assessment_schedule", entity_id=sch.id, request=request,
-                             details={"application_id": app.id, "version": version.version, **({"redo_of": redo_of.id, "reason": reason} if redo_of else {})})
+    log_event(db, sch, "created", actor=user, details={"version": version.version})
+    _send_invitation(db, background, sch, token, kind="created")
+    audit_service.log_action(db, "schedule.created", actor=user, entity_type="assessment_schedule", entity_id=sch.id, request=request,
+                             details={"application_id": app.id, "version": version.version})
     db.commit()
     out = detail(db, user, sch)
     out.invite_link = _link(token)
@@ -353,7 +324,7 @@ def _list_item(db: Session, sch, app, opening, cand_user, assessment) -> Schedul
     return ScheduleListItem(id=sch.id, application_id=app.id, candidate_name=cand_user.full_name, opening_title=opening.title, assessment_title=assessment.title,
                             status=sch.status, window_start=sch.window_start, window_end=sch.window_end, duration_minutes=sch.duration_minutes,
                             pending_reschedule=bool(pending), attempt_status=att.status if att else None,
-                            monitoring_flagged=monitoring_summary(db, sch).flagged if att else False, is_redo=sch.redo_of_id is not None)
+                            monitoring_flagged=monitoring_summary(db, sch).flagged if att else False)
 
 
 def list_schedules(db: Session, user: User, *, status: str | None, application_id: int | None, search: str | None, page: int, page_size: int):
@@ -402,14 +373,12 @@ def detail(db: Session, user: User, sch: AssessmentSchedule) -> ScheduleDetail:
     base = _list_item(db, sch, app, opening, cand_user, assessment)
     events = db.scalars(select(ScheduleEvent).where(ScheduleEvent.schedule_id == sch.id).order_by(ScheduleEvent.id.desc()).limit(200)).all()
     editable = sch.status in (ScheduleStatus.INVITED, ScheduleStatus.ACCEPTED) and _attempt(db, sch) is None
-    redone = _redone_as(db, sch)
     return ScheduleDetail(
         **base.model_dump(), assessment_id=assessment.id, version=v.version, is_mock=bool(assessment.is_mock), instructions=sch.instructions,
         link_expires_at=sch.link_expires_at, accepted_at=sch.accepted_at, cancelled_at=sch.cancelled_at, cancel_reason=sch.cancel_reason,
         candidate_email=cand_user.email, reschedules=_reschedules(db, sch),
         events=[EventOut(id=e.id, kind=e.kind, client_reported=e.client_reported, details=e.details, created_at=e.created_at) for e in events],
-        attempt=attempt_summary(db, sch), can_edit=editable, can_manage=True, redo_of_id=sch.redo_of_id, redo_reason=sch.redo_reason,
-        redone_as_id=redone.id if redone else None, can_redo=sch.status in REDOABLE and redone is None and app.status == ApplicationStatus.APPROVED, monitoring=monitoring_summary(db, sch) if _attempt(db, sch) else None,
+        attempt=attempt_summary(db, sch), can_edit=editable, can_manage=True, monitoring=monitoring_summary(db, sch) if _attempt(db, sch) else None,
         evaluation_id=db.scalar(select(EvaluationResult.id).join(TestAttempt, TestAttempt.id == EvaluationResult.attempt_id).where(TestAttempt.schedule_id == sch.id)),
     )
 
