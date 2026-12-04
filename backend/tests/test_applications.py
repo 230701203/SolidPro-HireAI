@@ -32,7 +32,7 @@ def _upload(c, name, data, ctype="application/octet-stream"):
 def test_profile_save_completion_and_validation():
     c = applicant_client("p@gmail.com", complete=False, resume=False)
     p = c.get("/api/applicants/profile").json()
-    assert p["completion"] < 30 and "Uploaded resume" in p["missing"] and "At least one education entry" not in p["missing"]  # registration already supplies education
+    assert p["completion"] < 40 and "Uploaded resume" in p["missing"] and not {"At least one education entry", "10th details", "12th or diploma details"} & set(p["missing"])  # registration already supplies education
 
     assert c.put("/api/applicants/profile", json={**PROFILE, "linkedin_url": "linkedin.com/in/x"}).status_code == 422
     assert c.put("/api/applicants/profile", json={**PROFILE, "date_of_birth": "2999-01-01"}).status_code == 422
@@ -44,7 +44,7 @@ def test_profile_save_completion_and_validation():
     p = c.put("/api/applicants/profile", json=body).json()
     assert len([s for s in p["skills"] if s["kind"] == "technical"]) == 1  # case-insensitive de-dupe per kind
     assert p["education"][0]["institution"] == "Rajalakshmi Engineering College"
-    assert p["completion"] == 89 and p["missing"] == ["Uploaded resume"]
+    assert p["completion"] == 91 and p["missing"] == ["Uploaded resume"]
 
     # Replacing lists really replaces them.
     p = c.put("/api/applicants/profile", json={**PROFILE, "education": []}).json()
@@ -163,6 +163,22 @@ def test_apply_requires_complete_profile_and_prevents_duplicates(admin):
     assert dup.status_code == 409 and dup.json()["error"]["code"] == "already_applied"
 
     assert ap.get(f"/api/jobs/{o['id']}").json()["applied"] is True
+
+
+def test_existing_account_without_10th_and_12th_must_add_them_before_applying(admin):
+    o = make_opening(admin)
+    old = applicant_client("old@gmail.com")  # complete profile and resume
+    only_degree = {**PROFILE, "education": [PROFILE["education"][0]]}  # what an account from before registration asked for looks like
+    assert old.put("/api/applicants/profile", json=only_degree).status_code == 200
+    p = old.get("/api/applicants/profile").json()
+    assert "10th details" in p["missing"] and "12th or diploma details" in p["missing"]
+    r = old.post("/api/applications", json={"opening_id": o["id"]})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "profile_incomplete"
+    assert "10th" in r.json()["error"]["message"] and "12th or diploma" in r.json()["error"]["message"]
+    # A diploma counts in place of the 12th.
+    diploma = {"degree": "Diploma", "institution": "Govt Polytechnic", "department": "Mechanical", "graduation_year": 2022, "grade": "81%"}
+    assert old.put("/api/applicants/profile", json={**PROFILE, "education": [PROFILE["education"][0], PROFILE["education"][2], diploma]}).status_code == 200
+    assert old.post("/api/applications", json={"opening_id": o["id"]}).status_code == 201
 
 
 def test_apply_to_unavailable_openings(admin):

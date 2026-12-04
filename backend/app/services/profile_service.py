@@ -30,6 +30,18 @@ def current_resume(db: Session, candidate_id: int) -> CandidateResume | None:
     )
 
 
+def academic_kinds(edu) -> set[str]:
+    """Which of the mandatory school-level entries a candidate has: '10th' and '12th' (a 12th or a Diploma counts)."""
+    found: set[str] = set()
+    for e in edu:
+        d = (e.degree or "").strip().lower()
+        if d == "10th":
+            found.add("10th")
+        elif d in ("12th", "diploma"):
+            found.add("12th")
+    return found
+
+
 def build_profile(db: Session, cp: CandidateProfile) -> ProfileOut:
     user = db.get(User, cp.user_id)
     assert user is not None
@@ -42,7 +54,9 @@ def build_profile(db: Session, cp: CandidateProfile) -> ProfileOut:
         "Mobile number": bool(user.mobile),
         "City and country": bool(cp.city and cp.country),
         "Highest qualification": bool(cp.highest_qualification),
-        "At least one education entry": bool(edu),
+        "At least one education entry": any((e.degree or "").strip().lower() not in ("10th", "12th", "diploma") for e in edu),
+        "10th details": "10th" in academic_kinds(edu),
+        "12th or diploma details": "12th" in academic_kinds(edu),
         "At least one technical skill": any(s.kind == SkillKind.TECHNICAL for s in skills),
         "Total experience (0 for freshers)": cp.total_experience_years is not None,
         "LinkedIn, GitHub or portfolio link": bool(cp.linkedin_url or cp.github_url or cp.portfolio_url),
@@ -116,12 +130,17 @@ def add_resume(db: Session, cp: CandidateProfile, filename: str, data: bytes, up
 
 
 def require_ready_to_apply(db: Session, cp: CandidateProfile, user: User) -> None:
-    has_edu = db.scalar(select(func.count()).select_from(CandidateEducation).where(CandidateEducation.candidate_id == cp.id))
+    rows = db.scalars(select(CandidateEducation).where(CandidateEducation.candidate_id == cp.id)).all()
+    kinds = academic_kinds(rows)
     problems = []
     if not user.mobile:
         problems.append("mobile number")
-    if not has_edu:
-        problems.append("at least one education entry")
+    if not any((e.degree or "").strip().lower() not in ("10th", "12th", "diploma") for e in rows):
+        problems.append("your degree details")
+    if "10th" not in kinds:
+        problems.append("your 10th details")
+    if "12th" not in kinds:
+        problems.append("your 12th or diploma details")
     if current_resume(db, cp.id) is None:
         problems.append("a resume")
     if problems:
