@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Plus, X } from "lucide-react";
 import { Alert, Button, Field, Modal, Select, Textarea, TextInput } from "@/components/ui";
+import NumberField from "@/components/NumberField";
 import type { AQuestion, Difficulty, SectionKind } from "@/types";
 
 export interface QuestionDraft {
@@ -80,7 +81,7 @@ export default function QuestionEditor({ title, initial, saving, error, onSave, 
         {!rs && <Field label="Explanation" htmlFor="q-expl"><Textarea id="q-expl" rows={2} maxLength={2000} value={d.explanation} onChange={(e) => set("explanation", e.target.value)} /></Field>}
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Difficulty" htmlFor="q-diff"><Select id="q-diff" value={d.difficulty} onChange={(e) => set("difficulty", e.target.value as Difficulty)}><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></Select></Field>
-          <Field required label="Marks" htmlFor="q-marks"><TextInput id="q-marks" type="number" min={1} max={10} value={d.marks} onChange={(e) => set("marks", Math.max(1, Math.min(10, Number(e.target.value) || 1)))} /></Field>
+          <NumberField required id="q-marks" label="Marks" value={d.marks} onChange={(v) => set("marks", v)} min={1} max={10} unit={["mark", "marks"]} />
           {!rs && (topicOptions
             ? <Field label="Topic" htmlFor="q-topic"><Select id="q-topic" value={d.topic} onChange={(e) => set("topic", e.target.value)}>{topicOptions.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</Select></Field>
             : <Field label="Topic" htmlFor="q-topic"><TextInput id="q-topic" maxLength={100} value={d.topic} onChange={(e) => set("topic", e.target.value)} /></Field>)}
