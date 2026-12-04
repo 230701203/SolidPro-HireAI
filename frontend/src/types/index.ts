@@ -24,6 +24,7 @@ export interface User {
   designation: string | null;
 }
 
+export interface BankPick { id: number; text: string; options: string[]; topic: string; skill: string | null; difficulty: Difficulty; bank_name: string; relevant: boolean }
 export interface Page<T> {
   items: T[];
   total: number;

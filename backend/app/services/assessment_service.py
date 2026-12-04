@@ -49,6 +49,7 @@ from app.schemas.assessment import (
     ApprovalOut,
     AssessmentConfig,
     BankAvailability,
+    BankPick,
     AssessmentDetail,
     AssessmentListItem,
     AssessmentUpdate,
@@ -385,6 +386,41 @@ def bank_availability(db: Session, user: User, application_id: int) -> BankAvail
     return BankAvailability(matching_questions=len(rows), skills=sorted({r.skill.strip() for r in rows}, key=str.lower))
 
 
+def _bank_filter(opening_category_id: int):
+    return [BankQuestion.is_active.is_(True), QuestionBank.is_active.is_(True), BankQuestion.topic.not_in(list(APTITUDE_TOPICS)),
+            or_(QuestionBank.category_id.is_(None), QuestionBank.category_id == opening_category_id)]
+
+
+def search_bank(db: Session, user: User, application_id: int, search: str | None, page: int, page_size: int):
+    """Technical bank questions usable for this application, for hand-picking. Role-relevant ones come first."""
+    _need(db, user, "generate_assessments")
+    app = application_service.get_application(db, application_id)
+    access.require_opening_access(db, user, app.opening_id)
+    gi = _generation_input(db, app, difficulty="medium", count=1, avoid=[])
+    allowed = [s.lower() for s in gi.required_skills + gi.preferred_skills + gi.candidate_skills]
+    q = select(BankQuestion, QuestionBank.name).join(QuestionBank, QuestionBank.id == BankQuestion.bank_id).where(*_bank_filter(app.opening.category_id))
+    term = (search or "").strip()
+    if term:
+        like = f"%{term.lower()}%"
+        q = q.where(or_(func.lower(BankQuestion.text).like(like), func.lower(BankQuestion.topic).like(like), func.lower(func.coalesce(BankQuestion.skill, "")).like(like)))
+    rows = [(b, name, bool((b.skill or "").strip() and _relevant(b.skill, allowed))) for b, name in db.execute(q.order_by(BankQuestion.id)).all()]
+    rows.sort(key=lambda r: (not r[2], r[0].id))
+    total = len(rows)
+    chunk = rows[(page - 1) * page_size: page * page_size]
+    items = [BankPick(id=b.id, text=b.text, options=list(b.options), topic=b.topic, skill=b.skill, difficulty=b.difficulty, bank_name=name, relevant=rel) for b, name, rel in chunk]
+    return items, total
+
+
+def _chosen_bank_questions(db: Session, opening_category_id: int, ids: list[int]) -> list[BankQuestion]:
+    rows = {b.id: b for b in db.scalars(
+        select(BankQuestion).join(QuestionBank, QuestionBank.id == BankQuestion.bank_id).where(BankQuestion.id.in_(ids), *_bank_filter(opening_category_id))
+    ).all()}
+    missing = [i for i in ids if i not in rows]
+    if missing:
+        raise AppError(422, "validation_error", "Some chosen questions are no longer available in the bank. Choose them again.", fields={"config.mcq_question_ids": "A chosen question is unavailable"})
+    return [rows[i] for i in ids]  # keep the order they were picked in
+
+
 def generate(db: Session, user: User, req: GenerateRequest, request: Request) -> Assessment:
     _need(db, user, "generate_assessments")
     app = application_service.get_application(db, req.application_id)
@@ -400,7 +436,9 @@ def generate(db: Session, user: User, req: GenerateRequest, request: Request) ->
     gi = _generation_input(db, app, difficulty=diff, count=cfg.mcq_count, avoid=[])
     allowed = [s.lower() for s in gi.required_skills + gi.preferred_skills + gi.candidate_skills]
     bank_mcq: list[BankQuestion] = []
-    if mode in ("bank", "hybrid"):
+    if mode in ("bank", "hybrid") and cfg.mcq_question_ids:
+        bank_mcq = _chosen_bank_questions(db, app.opening.category_id, cfg.mcq_question_ids)  # picked by hand: used first, in order
+    elif mode in ("bank", "hybrid"):
         want = cfg.mcq_count if mode == "bank" else cfg.mcq_bank_count
         bank_mcq = _pick_skill_bank(db, app.opening.category_id, allowed, set(), want, diff, f"{app.id}:bankmcq")
         if len(bank_mcq) < want:
