@@ -32,7 +32,7 @@ def _upload(c, name, data, ctype="application/octet-stream"):
 def test_profile_save_completion_and_validation():
     c = applicant_client("p@gmail.com", complete=False, resume=False)
     p = c.get("/api/applicants/profile").json()
-    assert p["completion"] < 20 and "Uploaded resume" in p["missing"]
+    assert p["completion"] < 30 and "Uploaded resume" in p["missing"] and "At least one education entry" not in p["missing"]  # registration already supplies education
 
     assert c.put("/api/applicants/profile", json={**PROFILE, "linkedin_url": "linkedin.com/in/x"}).status_code == 422
     assert c.put("/api/applicants/profile", json={**PROFILE, "date_of_birth": "2999-01-01"}).status_code == 422
@@ -151,7 +151,7 @@ def test_apply_requires_complete_profile_and_prevents_duplicates(admin):
     bare = applicant_client("bare@gmail.com", complete=False, resume=False)
     r = bare.post("/api/applications", json={"opening_id": o["id"]})
     assert r.status_code == 422 and r.json()["error"]["code"] == "profile_incomplete"
-    assert "resume" in r.json()["error"]["message"] and "education" in r.json()["error"]["message"]
+    assert "resume" in r.json()["error"]["message"] and "education" not in r.json()["error"]["message"]  # registration already collected education
 
     ap = applicant_client("ok@gmail.com")
     r = ap.post("/api/applications", json={"opening_id": o["id"], "cover_note": "Excited to join"})

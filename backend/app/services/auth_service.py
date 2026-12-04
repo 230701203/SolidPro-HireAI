@@ -16,6 +16,7 @@ from app.core.security import (
 )
 from app.models import (
     AccountStatus,
+    CandidateEducation,
     CandidateProfile,
     CompanyEmailDomain,
     EmailVerificationToken,
@@ -59,6 +60,12 @@ def register(db: Session, data: RegisterRequest, background: BackgroundTasks, re
     if not is_employee and not data.mobile:
         raise AppError(422, "validation_error", "Please correct the highlighted fields.", fields={"mobile": "Mobile number is required"})
 
+    if not is_employee and data.education is None:
+        raise AppError(
+            422, "validation_error", "Please correct the highlighted fields.",
+            fields={"education": "Degree, 10th and 12th (or diploma) details are required"},
+        )
+
     user = User(
         email=email,
         password_hash=hash_password(data.password),
@@ -74,6 +81,9 @@ def register(db: Session, data: RegisterRequest, background: BackgroundTasks, re
         user.candidate_profile = CandidateProfile()
     db.add(user)
     db.flush()
+    if not is_employee and data.education is not None:
+        for e in data.education.entries():
+            db.add(CandidateEducation(candidate_id=user.candidate_profile.id, **e.model_dump()))
 
     if data.referral_token and user.role == Role.APPLICANT:
         # A bad, expired or used invite never blocks registration; the person just is not attributed to a referrer.

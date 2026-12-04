@@ -4,6 +4,7 @@ from app.core.config import get_settings
 from app.database import SessionLocal
 from app.models import AccountStatus, AuditLog, EmailLog, Role, User
 from tests.conftest import (
+    REGISTRATION_EDUCATION,
     ADMIN_EMAIL,
     ADMIN_NEW_PW,
     STRONG_PW,
@@ -317,7 +318,7 @@ def test_password_may_not_contain_email_name():
 
 
 def test_register_endpoint_enforces_the_new_rules(client):
-    ok = dict(full_name="Priya Raman", email="priya.raman@example.org", password="Kd8#vLm2Qx9z", mobile="+919876543210", accept_terms=True)
+    ok = dict(full_name="Priya Raman", email="priya.raman@example.org", password="Kd8#vLm2Qx9z", mobile="+919876543210", accept_terms=True, education=REGISTRATION_EDUCATION)
     for override in ({"full_name": "Priya123"}, {"email": "12345@example.org"}, {"password": "NoSymbol1234Ab"}, {"password": "Priya.raman#2026X"}):
         r = client.post("/api/auth/register", json={**ok, **override})
         assert r.status_code == 422, override
@@ -328,3 +329,33 @@ def test_login_stays_lenient_so_existing_accounts_are_never_locked_out(client):
     assert client.post("/api/auth/login", json={"email": "old@example.org", "password": "x"}).status_code == 401  # wrong creds, not 422
     assert client.post("/api/auth/login", json={"email": "old@example.org", "password": "p" * 129}).status_code == 422
     assert client.post("/api/auth/login", json={"email": "a" * 250 + "@example.org", "password": "x"}).status_code == 422
+
+
+def test_candidates_must_give_degree_10th_and_12th_or_diploma_when_registering(client):
+    import copy
+    base = dict(full_name="Asha Kumar", email="asha.kumar@gmail.com", password="Kd8#vLm2Qx9z", mobile="+919876543210", accept_terms=True)
+    # Missing entirely.
+    r = client.post("/api/auth/register", json=base)
+    assert r.status_code == 422 and "education" in r.json()["error"]["fields"]
+    # A blank grade or board is refused.
+    for path, bad in ((("tenth", "grade"), ""), (("degree", "department"), ""), (("twelfth", "department"), None), (("twelfth", "graduation_year"), None)):
+        edu = copy.deepcopy(REGISTRATION_EDUCATION)
+        edu[path[0]][path[1]] = bad
+        r = client.post("/api/auth/register", json={**base, "education": edu})
+        assert r.status_code == 422, path
+    # Bad kind.
+    r = client.post("/api/auth/register", json={**base, "education": {**REGISTRATION_EDUCATION, "twelfth_kind": "GED"}})
+    assert r.status_code == 422
+    # Diploma is accepted in place of the 12th, and all three entries land on the profile with canonical names.
+    edu = {**REGISTRATION_EDUCATION, "twelfth_kind": "Diploma", "twelfth": {**REGISTRATION_EDUCATION["twelfth"], "degree": "ignored", "department": "Mechanical"}}
+    assert client.post("/api/auth/register", json={**base, "education": edu}).status_code == 201
+    assert verify(client, base["email"]).status_code == 200
+    assert login(client, base["email"], base["password"]).status_code == 200
+    rows = client.get("/api/applicants/profile").json()["education"]
+    assert sorted(e["degree"] for e in rows) == ["10th", "B.E.", "Diploma"]
+    assert [e for e in rows if e["degree"] == "Diploma"][0]["department"] == "Mechanical"
+
+
+def test_company_email_registration_does_not_need_education(client):
+    r = client.post("/api/auth/register", json=dict(full_name="Emp Loyee", email="emp.loyee@solidpro-test.com", password="Kd8#vLm2Qx9z", accept_terms=True))
+    assert r.status_code == 201

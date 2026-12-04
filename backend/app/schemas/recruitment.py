@@ -2,7 +2,9 @@ import re
 from datetime import date, datetime
 from urllib.parse import urlparse
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.models import (
     ApplicationStatus,
@@ -235,6 +237,37 @@ class EducationIn(BaseModel):
         if not m or float(m.group(1)) > 100:
             raise ValueError("Enter a grade such as 8.5 CGPA, 8.5/10 or 72%")
         return v
+
+
+class RegistrationEducation(BaseModel):
+    """Education a candidate must give when registering: the degree, the 10th and the 12th (or a diploma).
+    Each entry reuses the profile's education rules; here the department/board and the grade are mandatory too."""
+
+    degree: EducationIn
+    tenth: EducationIn
+    twelfth: EducationIn
+    twelfth_kind: Literal["12th", "Diploma"]
+
+    @model_validator(mode="after")
+    def _all_filled(self) -> "RegistrationEducation":
+        errors: list[tuple[str, str]] = []
+        for key, label in (("degree", "degree"), ("tenth", "10th"), ("twelfth", self.twelfth_kind)):
+            e: EducationIn = getattr(self, key)
+            if not (e.department and e.department.strip()):
+                errors.append((key, "Enter the branch" if key == "degree" or (key == "twelfth" and self.twelfth_kind == "Diploma") else "Enter the board"))
+            if not e.grade:
+                errors.append((key, f"Enter your {label} grade or percentage"))
+        if errors:
+            raise ValueError("; ".join(f"{k}: {m}" for k, m in errors))
+        return self
+
+    def entries(self) -> list[EducationIn]:
+        """The three entries as profile education rows, with canonical degree names for 10th and 12th/Diploma."""
+        return [
+            self.degree,
+            self.twelfth.model_copy(update={"degree": self.twelfth_kind}),
+            self.tenth.model_copy(update={"degree": "10th"}),
+        ]
 
 
 class EducationOut(EducationIn):

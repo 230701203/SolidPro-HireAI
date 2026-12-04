@@ -240,3 +240,58 @@ describe("registration form", () => {
     expect(await screen.findByText(/verification link/)).toBeInTheDocument();
   });
 });
+
+describe("registration: education details", () => {
+  async function fillAccount() {
+    await userEvent.type(await screen.findByLabelText("Full name"), "Jane Doe");
+    await userEvent.type(screen.getByLabelText("Email address"), "jane@gmail.com");
+    await userEvent.type(screen.getByLabelText("Mobile number"), "9876543210");
+    await userEvent.type(screen.getByLabelText("Password"), "Str0ngPassw0rd!");
+    await userEvent.type(screen.getByLabelText("Confirm password"), "Str0ngPassw0rd!");
+    await userEvent.click(screen.getByRole("checkbox", { name: /I consent/ }));
+  }
+  const type = (id: string, v: string) => userEvent.type(document.getElementById(id)!, v);
+  async function fillEducation(kind: "12th" | "Diploma" = "12th") {
+    if (kind === "Diploma") await userEvent.click(screen.getByLabelText("Diploma"));
+    await type("degree_name", "B.E."); await type("degree_institution", "REC"); await type("degree_board", "CSE"); await type("degree_year", "2026"); await type("degree_grade", "8.6 CGPA");
+    await type("tenth_institution", "St Mary"); await type("tenth_board", "State Board"); await type("tenth_year", "2020"); await type("tenth_grade", "92%");
+    await type("twelfth_institution", "St Mary"); await type("twelfth_board", kind === "Diploma" ? "Mechanical" : "State Board"); await type("twelfth_year", "2022"); await type("twelfth_grade", "89%");
+  }
+
+  it("sends degree, 10th and 12th/diploma with the account", async () => {
+    unauthenticated();
+    const post = vi.spyOn(api, "post").mockResolvedValue({ data: { message: "Check your inbox for a verification link." } });
+    mount(<RegisterPage />);
+    await fillAccount();
+    await fillEducation("Diploma");
+    await userEvent.click(screen.getByRole("button", { name: "Create account" }));
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+    const edu = (post.mock.calls[0][1] as { education: Record<string, unknown> }).education;
+    expect(edu).toMatchObject({
+      twelfth_kind: "Diploma",
+      degree: { degree: "B.E.", institution: "REC", department: "CSE", graduation_year: 2026, grade: "8.6 CGPA" },
+      tenth: { degree: "10th", department: "State Board", graduation_year: 2020, grade: "92%" },
+      twelfth: { degree: "Diploma", department: "Mechanical", graduation_year: 2022, grade: "89%" },
+    });
+  });
+
+  it("does not let a half-filled education section through", async () => {
+    unauthenticated();
+    const post = vi.spyOn(api, "post");
+    mount(<RegisterPage />);
+    await fillAccount();
+    await type("degree_name", "B.E.");
+    await userEvent.click(screen.getByRole("button", { name: "Create account" }));
+    expect((await screen.findAllByText("Required")).length).toBeGreaterThan(5);
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it("marks every empty box when the server says a candidate must give education", async () => {
+    unauthenticated();
+    vi.spyOn(api, "post").mockRejectedValue({ isAxiosError: true, response: { status: 422, data: { error: { code: "validation_error", message: "Please correct the highlighted fields.", fields: { education: "Degree, 10th and 12th (or diploma) details are required" } } } } });
+    mount(<RegisterPage />);
+    await fillAccount();
+    await userEvent.click(screen.getByRole("button", { name: "Create account" }));
+    await waitFor(() => expect(screen.getAllByText("Required").length).toBe(13));
+  });
+});
