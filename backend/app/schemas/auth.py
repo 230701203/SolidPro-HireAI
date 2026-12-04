@@ -4,6 +4,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, ValidationInfo, fie
 
 from app.core.security import NAME_MAX, NAME_MIN, validate_email_quality, validate_full_name, validate_mobile, validate_password_strength
 from app.models import AccountStatus, Role
+from app.schemas.recruitment import RegistrationEducation
 
 def _clean_mobile(value: str | None) -> str | None:
     if value is None or not value.strip():
@@ -18,6 +19,7 @@ class RegisterRequest(BaseModel):
     mobile: str | None = None
     accept_terms: bool
     referral_token: str | None = Field(default=None, max_length=200)
+    education: RegistrationEducation | None = None  # required for candidates (checked in the service); ignored for company-email accounts
 
     @field_validator("full_name")
     @classmethod

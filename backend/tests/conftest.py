@@ -90,11 +90,19 @@ def latest_token(email: str, kind: str) -> str:
         return m.group(1)
 
 
-def register(c: TestClient, email: str, *, name="Test User", password=STRONG_PW, mobile="+919876543210", terms=True):
-    return c.post(
-        "/api/auth/register",
-        json={"full_name": name, "email": email, "password": password, "mobile": mobile, "accept_terms": terms},
-    )
+REGISTRATION_EDUCATION = {
+    "degree": {"degree": "B.E.", "institution": "Rajalakshmi Engineering College", "department": "CSE", "graduation_year": 2026, "grade": "8.6 CGPA"},
+    "tenth": {"degree": "10th", "institution": "St. Mary's School", "department": "State Board", "graduation_year": 2020, "grade": "92%"},
+    "twelfth": {"degree": "12th", "institution": "St. Mary's School", "department": "State Board", "graduation_year": 2022, "grade": "89%"},
+    "twelfth_kind": "12th",
+}
+
+
+def register(c: TestClient, email: str, *, name="Test User", password=STRONG_PW, mobile="+919876543210", terms=True, education=REGISTRATION_EDUCATION):
+    body = {"full_name": name, "email": email, "password": password, "mobile": mobile, "accept_terms": terms}
+    if education is not None:
+        body["education"] = education
+    return c.post("/api/auth/register", json=body)
 
 
 def verify(c: TestClient, email: str):

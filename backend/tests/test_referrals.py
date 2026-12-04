@@ -6,6 +6,7 @@ from app.database import SessionLocal
 from app.models import EmailLog, Referral
 from app.models.base import utcnow
 from tests.conftest import (
+    REGISTRATION_EDUCATION,
     applicant_client,
     approved_employee,
     login,
@@ -91,7 +92,7 @@ def test_register_with_link_attributes_and_apply_tags_application(admin):
     opening = make_opening(admin)
     link = admin.post("/api/referrals", json={"opening_id": opening["id"]}).json()["link"]
     c = new_client()
-    r = c.post("/api/auth/register", json={"full_name": "New Person", "email": "new@gmail.com", "password": "Str0ngPassw0rd!", "mobile": "+919876543210", "accept_terms": True, "referral_token": _token(link)})
+    r = c.post("/api/auth/register", json={"full_name": "New Person", "email": "new@gmail.com", "password": "Str0ngPassw0rd!", "mobile": "+919876543210", "accept_terms": True, "education": REGISTRATION_EDUCATION, "referral_token": _token(link)})
     assert r.status_code == 201, r.text
     assert verify(c, "new@gmail.com").status_code == 200 and login(c, "new@gmail.com").status_code == 200
 
@@ -123,7 +124,7 @@ def test_expired_or_used_link_does_not_block_registration_and_is_single_use(admi
     created = admin.post("/api/referrals", json={"opening_id": opening["id"]}).json()
     _expire(created["id"])
     c = new_client()
-    r = c.post("/api/auth/register", json={"full_name": "Late Person", "email": "late@gmail.com", "password": "Str0ngPassw0rd!", "mobile": "+919876543210", "accept_terms": True, "referral_token": _token(created["link"])})
+    r = c.post("/api/auth/register", json={"full_name": "Late Person", "email": "late@gmail.com", "password": "Str0ngPassw0rd!", "mobile": "+919876543210", "accept_terms": True, "education": REGISTRATION_EDUCATION, "referral_token": _token(created["link"])})
     assert r.status_code == 201
     assert admin.get("/api/referrals").json()["items"][0]["status"] == "expired"
 
