@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -24,5 +25,44 @@ describe("Applicant profile page", () => {
     );
     expect(await screen.findByText("My profile")).toBeInTheDocument();
     expect(await screen.findByText("AutoCAD")).toBeInTheDocument();
+  });
+});
+
+const degree = { id: 1, degree: "B.E.", institution: "REC", department: "CSE", graduation_year: 2024, grade: "8.5 CGPA" };
+const school = (id: number, d: string, dept = "State Board") => ({ id, degree: d, institution: "St Mary", department: dept, graduation_year: d === "10th" ? 2020 : 2022, grade: "90%" });
+const full = (education: unknown[]) => ({
+  ...profile, date_of_birth: "2000-01-01", address: "12 Anna Salai", state: "Tamil Nadu", country: "India", highest_qualification: "B.E.", total_experience_years: 0,
+  linkedin_url: "https://www.linkedin.com/in/dev", education, completion: 80, missing: [],
+});
+function open(data: unknown) {
+  vi.spyOn(api, "get").mockResolvedValue({ data });
+  return render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter><ToastProvider><ProfileEditPage /></ToastProvider></MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+describe("School-level details on the profile (existing accounts)", () => {
+  it("shows empty, required 10th and 12th boxes for an account that only has a degree, and will not save without them", async () => {
+    const put = vi.spyOn(api, "put").mockResolvedValue({ data: {} });
+    open(full([degree]));
+    expect(await screen.findByText("School-level details")).toBeInTheDocument();
+    expect(screen.getByLabelText(/^School/, { selector: "#tenth-institution" })).toHaveValue("");
+    await userEvent.click(screen.getAllByRole("button", { name: /^Save/ })[0]);
+    expect((await screen.findAllByText(/Enter your 10th school or college|Enter your 12th or diploma school or college/)).length).toBe(2);
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it("is prefilled from registration, and saves the 10th and the Diploma as their own entries", async () => {
+    const put = vi.spyOn(api, "put").mockResolvedValue({ data: {} });
+    open(full([degree, school(2, "10th"), school(3, "Diploma", "Mechanical")]));
+    expect(await screen.findByDisplayValue("Mechanical")).toBeInTheDocument();
+    expect(screen.getByRole("radiogroup", { name: "12th or Diploma" })).toBeInTheDocument();
+    await userEvent.click(screen.getAllByRole("button", { name: /^Save/ })[0]);
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+    const edu = (put.mock.calls[0][1] as { education: { degree: string; department: string }[] }).education;
+    expect(edu.map((e) => e.degree).sort()).toEqual(["10th", "B.E.", "Diploma"]);
+    expect(edu.find((e) => e.degree === "Diploma")?.department).toBe("Mechanical");
   });
 });

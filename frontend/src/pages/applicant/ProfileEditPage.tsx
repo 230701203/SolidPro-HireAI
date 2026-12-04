@@ -20,7 +20,18 @@ const hostUrl = (host: string, name: string) => url.refine((v) => { if (v === ""
 const place = (what: string) => z.string().max(100).refine((v) => v.trim() !== "", `Enter your ${what}`).refine((v) => v.trim() === "" || /^[\p{L}][\p{L}\p{M} .'-]+$/u.test(v.trim()), "Use letters, spaces and . ' - only");
 const THIS_YEAR = new Date().getFullYear();
 const sixteenYearsAgo = () => { const d = new Date(); d.setFullYear(d.getFullYear() - 16); return d.toISOString().slice(0, 10); };
+const GRADE_RE = /^(\d{1,3}(?:\.\d{1,2})?)\s*(?:%|cgpa|gpa|\/\s*(?:4|5|10|100))?$/i;
+const gradeOk = (g: string) => { const m = GRADE_RE.exec(g.trim()); return !!m && Number(m[1]) <= 100; };
+/** 10th and 12th/Diploma are mandatory. They are stored as education rows named "10th", "12th" or "Diploma". */
+const schoolEntry = (what: string) => z.object({
+  institution: z.string().trim().min(2, `Enter your ${what} school or college`), board: z.string().trim().min(1, "Required"),
+  graduation_year: z.string().min(1, "Enter the year of passing").refine((v) => v === "" || (/^\d{4}$/.test(v) && Number(v) >= 1970 && Number(v) <= THIS_YEAR), `Enter a year between 1970 and ${THIS_YEAR}`),
+  grade: z.string().trim().min(1, "Enter your grade or percentage").refine((g) => g === "" || gradeOk(g), "Enter a grade such as 8.5 CGPA, 8.5/10 or 72%"),
+});
+const SCHOOL_DEGREES = ["10th", "12th", "diploma"];
+const isSchoolLevel = (degree: string) => SCHOOL_DEGREES.includes(degree.trim().toLowerCase());
 const schema = z.object({
+  tenth: schoolEntry("10th"), twelfth: schoolEntry("12th or diploma"), twelfth_kind: z.enum(["12th", "Diploma"]),
   date_of_birth: z.string().min(1, "Enter your date of birth").refine((v) => v === "" || (v >= "1930-01-01" && v <= sixteenYearsAgo()), "Enter a valid date of birth (you must be at least 16)"),
   address: z.string().trim().min(5, "Enter your address").max(500), city: place("city"), state: place("state"), country: place("country"),
   linkedin_url: hostUrl("linkedin.com", "LinkedIn"), portfolio_url: url, github_url: hostUrl("github.com", "GitHub"), highest_qualification: z.string().trim().min(1, "Choose or enter your highest qualification").max(150),
@@ -40,13 +51,20 @@ type Form = z.infer<typeof schema>;
 const n = (s: string) => (s.trim() === "" ? null : s.trim());
 const KINDS: SkillKind[] = ["technical", "soft", "tool", "certification"];
 
+type Edu = Profile["education"][number];
+const eduToForm = (e: Edu) => ({ degree: e.degree, institution: e.institution, department: e.department ?? "", graduation_year: e.graduation_year ? String(e.graduation_year) : "", grade: e.grade ?? "" });
+const schoolToForm = (e?: Edu) => ({ institution: e?.institution ?? "", board: e?.department ?? "", graduation_year: e?.graduation_year ? String(e.graduation_year) : "", grade: e?.grade ?? "" });
+
 function toForm(p: Profile): Form {
   const by = (k: SkillKind) => p.skills.filter((s) => s.kind === k).map((s) => s.name);
   return {
     date_of_birth: p.date_of_birth ?? "", address: p.address ?? "", city: p.city ?? "", state: p.state ?? "", country: p.country ?? "",
     linkedin_url: p.linkedin_url ?? "", portfolio_url: p.portfolio_url ?? "", github_url: p.github_url ?? "", highest_qualification: p.highest_qualification ?? "",
     total_experience_years: p.total_experience_years != null ? String(p.total_experience_years) : "",
-    education: p.education.map((e) => ({ degree: e.degree, institution: e.institution, department: e.department ?? "", graduation_year: e.graduation_year ? String(e.graduation_year) : "", grade: e.grade ?? "" })),
+    education: p.education.filter((e) => !isSchoolLevel(e.degree)).map(eduToForm),
+    tenth: schoolToForm(p.education.find((e) => e.degree.trim().toLowerCase() === "10th")),
+    twelfth: schoolToForm(p.education.find((e) => ["12th", "diploma"].includes(e.degree.trim().toLowerCase()))),
+    twelfth_kind: p.education.some((e) => e.degree.trim().toLowerCase() === "diploma") && !p.education.some((e) => e.degree.trim().toLowerCase() === "12th") ? "Diploma" : "12th",
     experience: p.experience.map((x) => ({ kind: x.kind, organization: x.organization ?? "", title: x.title, start_date: x.start_date ?? "", end_date: x.end_date ?? "", description: x.description ?? "" })),
     skills_technical: by("technical"), skills_soft: by("soft"), skills_tool: by("tool"), skills_certification: by("certification"),
   };
@@ -98,6 +116,7 @@ export default function ProfileEditPage() {
   const edu = useFieldArray({ control, name: "education" });
   const exp = useFieldArray({ control, name: "experience" });
   const country = useWatch({ control, name: "country" }) ?? "";
+  const kind = useWatch({ control, name: "twelfth_kind" });
 
   if (isLoading) return <Spinner />;
   if (error || !p) return <Card><ErrorState message={errorMessage(error)} onRetry={() => void refetch()} /></Card>;
@@ -110,7 +129,11 @@ export default function ProfileEditPage() {
         date_of_birth: n(v.date_of_birth), address: n(v.address), city: n(v.city), state: n(v.state), country: n(v.country),
         linkedin_url: n(v.linkedin_url), portfolio_url: n(v.portfolio_url), github_url: n(v.github_url), highest_qualification: n(v.highest_qualification),
         total_experience_years: v.total_experience_years === "" ? null : Number(v.total_experience_years),
-        education: v.education.map((e) => ({ degree: e.degree, institution: e.institution, department: n(e.department), graduation_year: e.graduation_year ? Number(e.graduation_year) : null, grade: n(e.grade) })),
+        education: [
+          ...v.education.map((e) => ({ degree: e.degree, institution: e.institution, department: n(e.department), graduation_year: e.graduation_year ? Number(e.graduation_year) : null, grade: n(e.grade) })),
+          { degree: v.twelfth_kind, institution: v.twelfth.institution.trim(), department: v.twelfth.board.trim(), graduation_year: Number(v.twelfth.graduation_year), grade: v.twelfth.grade.trim() },
+          { degree: "10th", institution: v.tenth.institution.trim(), department: v.tenth.board.trim(), graduation_year: Number(v.tenth.graduation_year), grade: v.tenth.grade.trim() },
+        ],
         experience: v.experience.map((x) => ({ kind: x.kind, organization: n(x.organization), title: x.title, start_date: n(x.start_date), end_date: n(x.end_date), description: n(x.description) })),
         skills,
       });
@@ -159,12 +182,42 @@ export default function ProfileEditPage() {
           </Card>
 
           <Card className="space-y-4 p-5">
-            <div className="flex items-center justify-between"><h2 className="font-semibold text-slate-900">Education</h2><Button type="button" variant="secondary" size="sm" onClick={() => edu.append({ degree: "", institution: "", department: "", graduation_year: "", grade: "" })}><Plus className="size-4" /> Add education</Button></div>
+            <div><h2 className="font-semibold text-slate-900">School-level details</h2><p className="text-xs text-slate-500">Required: your 10th, and your 12th or Diploma.</p></div>
+            {(["tenth", "twelfth"] as const).map((k) => {
+              const diploma = k === "twelfth" && kind === "Diploma";
+              const e = errors[k];
+              return (
+                <div key={k} className="space-y-3 rounded-lg border border-slate-200 p-4">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <h3 className="text-sm font-medium text-slate-800">{k === "tenth" ? "10th" : "12th or Diploma"}</h3>
+                    {k === "twelfth" && (
+                      <div role="radiogroup" aria-label="12th or Diploma" className="inline-flex rounded-lg border border-slate-200 p-0.5 text-xs">
+                        {(["12th", "Diploma"] as const).map((o) => (
+                          <label key={o} className={`cursor-pointer rounded-md px-2.5 py-1 ${kind === o ? "bg-brand-600 text-white" : "text-slate-600"}`}>
+                            <input type="radio" value={o} className="sr-only" {...register("twelfth_kind")} />{o}
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Field required label={k === "tenth" || !diploma ? "School" : "College"} htmlFor={`${k}-institution`} error={e?.institution?.message}><TextInput id={`${k}-institution`} maxLength={150} invalid={!!e?.institution} {...register(`${k}.institution`)} /></Field>
+                    <Field required label={diploma ? "Branch / department" : "Board"} htmlFor={`${k}-board`} error={e?.board?.message}><TextInput id={`${k}-board`} maxLength={150} placeholder={diploma ? "e.g. Mechanical" : "e.g. State Board, CBSE, ICSE"} invalid={!!e?.board} {...register(`${k}.board`)} /></Field>
+                    <Field required label="Year of passing" htmlFor={`${k}-year`} error={e?.graduation_year?.message}><TextInput id={`${k}-year`} inputMode="numeric" maxLength={4} placeholder="e.g. 2020" invalid={!!e?.graduation_year} {...register(`${k}.graduation_year`)} /></Field>
+                    <Field required label="CGPA / percentage" htmlFor={`${k}-grade`} error={e?.grade?.message}><TextInput id={`${k}-grade`} maxLength={12} placeholder="e.g. 8.5 CGPA or 72%" invalid={!!e?.grade} {...register(`${k}.grade`)} /></Field>
+                  </div>
+                </div>
+              );
+            })}
+          </Card>
+
+          <Card className="space-y-4 p-5">
+            <div className="flex items-center justify-between"><h2 className="font-semibold text-slate-900">Degree and other qualifications</h2><Button type="button" variant="secondary" size="sm" onClick={() => edu.append({ degree: "", institution: "", department: "", graduation_year: "", grade: "" })}><Plus className="size-4" /> Add education</Button></div>
             {edu.fields.length === 0 && <p className={`text-sm ${errors.education?.message || errors.education?.root?.message ? "text-red-600" : "text-slate-500"}`} role={errors.education ? "alert" : undefined}>{errors.education?.message || errors.education?.root?.message || "Add at least one education entry (required)."}</p>}
             {edu.fields.map((f, i) => (
               <div key={f.id} className="space-y-3 rounded-lg border border-slate-200 p-4">
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <Field required label="Degree" htmlFor={`edu-degree-${i}`} error={errors.education?.[i]?.degree?.message}><Controller control={control} name={`education.${i}.degree`} render={({ field }) => <SelectOther id={`edu-degree-${i}`} value={field.value} onChange={field.onChange} options={QUALIFICATIONS} otherPlaceholder="Degree name" invalid={!!errors.education?.[i]?.degree} />} /></Field>
+                  <Field required label="Degree" htmlFor={`edu-degree-${i}`} error={errors.education?.[i]?.degree?.message}><Controller control={control} name={`education.${i}.degree`} render={({ field }) => <SelectOther id={`edu-degree-${i}`} value={field.value} onChange={field.onChange} options={QUALIFICATIONS.filter((q) => q !== "Diploma")} otherPlaceholder="Degree name" invalid={!!errors.education?.[i]?.degree} />} /></Field>
                   <Field required label="Institution" htmlFor={`edu-inst-${i}`} error={errors.education?.[i]?.institution?.message}><TextInput id={`edu-inst-${i}`} {...register(`education.${i}.institution`)} /></Field>
                   <Field label="Department / branch" htmlFor={`edu-dept-${i}`}><Controller control={control} name={`education.${i}.department`} render={({ field }) => <SelectOther id={`edu-dept-${i}`} value={field.value} onChange={field.onChange} options={DEPARTMENTS} otherPlaceholder="Department or branch" />} /></Field>
                   <Field required label="Graduation year" htmlFor={`edu-year-${i}`} error={errors.education?.[i]?.graduation_year?.message}><TextInput id={`edu-year-${i}`} inputMode="numeric" maxLength={4} placeholder="e.g. 2024" invalid={!!errors.education?.[i]?.graduation_year} {...register(`education.${i}.graduation_year`)} /></Field>

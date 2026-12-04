@@ -221,7 +221,11 @@ def make_opening(c: TestClient, cat: str = "CAD", publish: bool = True, **kw) ->
 PROFILE = {
     "city": "Chennai", "country": "India", "highest_qualification": "B.E. Computer Science", "total_experience_years": 0,
     "linkedin_url": "https://www.linkedin.com/in/jane",
-    "education": [{"degree": "B.E.", "institution": "Rajalakshmi Engineering College", "department": "CSE", "graduation_year": 2026, "grade": "8.6"}],
+    "education": [
+        {"degree": "B.E.", "institution": "Rajalakshmi Engineering College", "department": "CSE", "graduation_year": 2026, "grade": "8.6"},
+        {"degree": "12th", "institution": "St. Mary's School", "department": "State Board", "graduation_year": 2022, "grade": "89%"},
+        {"degree": "10th", "institution": "St. Mary's School", "department": "State Board", "graduation_year": 2020, "grade": "92%"},
+    ],
     "experience": [{"kind": "project", "title": "Hiring portal", "description": "FastAPI + React"}],
     "skills": [{"name": "Python", "kind": "technical"}, {"name": "Teamwork", "kind": "soft"}],
 }
