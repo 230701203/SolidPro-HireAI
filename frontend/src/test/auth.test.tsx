@@ -95,14 +95,15 @@ describe("login form", () => {
     expect(post).not.toHaveBeenCalled();
   });
 
-  it("checks the email live but never shows password-policy rules on sign-in", async () => {
+  it("does not coach the email while typing and never shows password-policy rules on sign-in", async () => {
     unauthenticated();
     mount(<LoginPage />);
     const email = await screen.findByLabelText("Email address");
     await userEvent.type(email, "admin@solidpro");
-    expect(await screen.findByText(/must look like company.com/)).toBeInTheDocument();
+    // Sign-in does not coach the email while typing; it only checks on submit.
+    expect(screen.queryByText(/must look like company.com/)).not.toBeInTheDocument();
     await userEvent.type(email, ".example");
-    expect(await screen.findByText("Email format looks good")).toBeInTheDocument();
+    expect(screen.queryByText("Email format looks good")).not.toBeInTheDocument();
     await userEvent.type(screen.getByLabelText("Password"), "oldpass");
     expect(screen.queryByTestId("password-checklist")).not.toBeInTheDocument();
   });

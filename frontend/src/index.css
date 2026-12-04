@@ -84,3 +84,16 @@ body {
 .dark .recharts-text, .dark .recharts-legend-item-text { fill: var(--color-slate-600); color: var(--color-slate-600) !important; }
 .dark .recharts-default-tooltip { background-color: var(--color-card) !important; border-color: var(--color-slate-300) !important; }
 .dark .recharts-tooltip-cursor { fill: rgb(148 163 184 / 0.12); }
+
+/* Browser autofill (saved credentials) paints inputs grey/blue; keep them the normal field colour. */
+input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:focus, textarea:-webkit-autofill, select:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 1000px #fff inset !important;
+  -webkit-text-fill-color: #0f172a !important;
+  caret-color: #0f172a;
+  transition: background-color 9999s ease-out 0s;
+}
+.dark input:-webkit-autofill, .dark input:-webkit-autofill:hover, .dark input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px var(--color-card) inset !important;
+  -webkit-text-fill-color: #e2e8f0 !important;
+  caret-color: #e2e8f0;
+}

@@ -8,11 +8,11 @@ import { Alert, Button, Field, PasswordInput, TextInput } from "@/components/ui"
 import { useAuth } from "@/contexts/AuthContext";
 import { api, errorCode, errorMessage } from "@/services/api";
 import { useToast } from "@/components/Toast";
-import { LiveHint } from "@/components/LiveChecks";
-import { LIMITS, emailProblem, emailSchema } from "@/utils/validation";
+import { LIMITS } from "@/utils/validation";
 
 const schema = z.object({
-  email: emailSchema,
+  // Sign-in only needs something to look the account up by; a wrong address simply fails to sign in.
+  email: z.string().trim().min(1, "Enter your email").max(254, "Email address is too long"),
   // Sign-in only checks presence and length: it must never reject an existing account over a newer password rule.
   password: z.string().min(1, "Enter your password").max(LIMITS.loginPasswordMax, `Password must be at most ${LIMITS.loginPasswordMax} characters`),
   remember_me: z.boolean(),
@@ -29,10 +29,8 @@ export default function LoginPage() {
     register,
     handleSubmit,
     getValues,
-    watch,
     formState: { errors, isSubmitting },
   } = useForm<Form>({ resolver: zodResolver(schema), mode: "onChange", defaultValues: { remember_me: false } });
-  const emailValue = watch("email") ?? "";
 
   const onSubmit = async (v: Form) => {
     setError(null);
@@ -75,7 +73,6 @@ export default function LoginPage() {
         )}
         <Field required label="Email address" htmlFor="email" error={errors.email?.message}>
           <TextInput id="email" type="email" autoComplete="username" maxLength={LIMITS.emailMax} invalid={!!errors.email} {...register("email")} />
-          {!errors.email && <LiveHint value={emailValue} problem={emailProblem(emailValue)} okText="Email format looks good" />}
         </Field>
         <Field required label="Password" htmlFor="password" error={errors.password?.message}>
           <PasswordInput id="password" autoComplete="current-password" maxLength={LIMITS.loginPasswordMax} invalid={!!errors.password} {...register("password")} />
