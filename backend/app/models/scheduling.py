@@ -68,10 +68,6 @@ class AssessmentSchedule(TimestampMixin, Base):
     accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cancel_reason: Mapped[str | None] = mapped_column(Text)
-    # A redo is a new schedule (and so a new attempt) for a test that was finished or missed. The earlier schedule, attempt and
-    # result are kept untouched; the reviewer's reason is recorded here.
-    redo_of_id: Mapped[int | None] = mapped_column(ForeignKey("assessment_schedules.id", ondelete="SET NULL"))
-    redo_reason: Mapped[str | None] = mapped_column(Text)
 
 
 class RescheduleRequest(TimestampMixin, Base):
