@@ -7,7 +7,7 @@ from app.core.errors import AppError
 from app.core.rate_limit import rate_limit
 from app.models import Role
 from app.schemas.assessment import (
-    ApproveRequest, AssessmentDetail, BankAvailability, AssessmentListItem, AssessmentUpdate, FromBankRequest, GenerateRequest, QuestionCreate,
+    ApproveRequest, AssessmentDetail, BankAvailability, BankPick, AssessmentListItem, AssessmentUpdate, FromBankRequest, GenerateRequest, QuestionCreate,
     RejectRequest, QuestionUpdate, VersionDetail,
 )
 from app.schemas.common import Page, make_page
@@ -47,6 +47,14 @@ def bank_availability(application_id: int, user: CurrentUser, db: DbSession):
     """How many reusable bank questions fit this application's role (shown before choosing how to build the assessment)."""
     _staff(user)
     return svc.bank_availability(db, user, application_id)
+
+
+@router.get("/bank-questions", response_model=Page[BankPick])
+def search_bank_questions(application_id: int, user: CurrentUser, db: DbSession, search: str | None = None, page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=50)):
+    """Search reusable technical questions to hand-pick for this application's assessment."""
+    _staff(user)
+    items, total = svc.search_bank(db, user, application_id, search, page, page_size)
+    return make_page(items, total, page, page_size)
 
 
 @router.get("/{assessment_id}", response_model=AssessmentDetail)

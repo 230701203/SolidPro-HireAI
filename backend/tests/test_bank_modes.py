@@ -110,3 +110,61 @@ def test_toggle_assessment_question_needs_manage_permission(admin):
     item = assessment_bank(admin)["items"][0]
     r = admin.patch(f"/api/question-banks/assessment-questions/{item['id']}", json={"is_active": False})
     assert r.status_code == 200 and r.json()["is_active"] is False
+
+
+def _second_application(admin, o, email):
+    from tests.conftest import applicant_client
+    a = applicant_client(email).post("/api/applications", json={"opening_id": o["id"]}).json()
+    assert admin.post(f"/api/applications/{a['id']}/start-review").status_code == 200
+    assert admin.post(f"/api/applications/{a['id']}/approve", json={}).status_code == 200
+    return a
+
+
+def test_hand_picked_bank_questions_are_used_first_and_hybrid_generates_the_rest(admin):
+    o, ap1, a1 = approved_app(admin, "one@gmail.com")
+    ready(admin, generate(admin, a1["id"], mcq_count=5))
+    a2 = _second_application(admin, o, "two@gmail.com")
+
+    found = admin.get("/api/assessments/bank-questions", params={"application_id": a2["id"]})
+    assert found.status_code == 200, found.text
+    pool = found.json()["items"]
+    assert len(pool) >= 3 and {"id", "text", "options", "topic", "skill", "difficulty", "bank_name", "relevant"} <= set(pool[0])
+    # search narrows by question text, topic or skill
+    word = pool[0]["text"].split()[0]
+    assert all(word.lower() in (i["text"] + i["topic"] + (i["skill"] or "")).lower() for i in admin.get("/api/assessments/bank-questions", params={"application_id": a2["id"], "search": word}).json()["items"])
+    assert admin.get("/api/assessments/bank-questions", params={"application_id": a2["id"], "search": "zzzz-no-such-question"}).json()["total"] == 0
+
+    # Bank (manual): exactly the questions picked, in the order picked; the count follows the selection.
+    ids = [pool[2]["id"], pool[0]["id"]]
+    d = generate(admin, a2["id"], question_source="bank", mcq_question_ids=ids, mcq_count=9)
+    mcq = questions(d, "mcq")
+    assert [q["text"] for q in mcq] == [pool[2]["text"], pool[0]["text"]] and all(q["source"] == "bank" for q in mcq)
+    assert d["config"]["mcq_count"] == 2
+
+    # Hybrid: picked questions first, then only the remaining places are generated.
+    a3 = _second_application(admin, o, "three@gmail.com")
+    d3 = generate(admin, a3["id"], question_source="hybrid", mcq_question_ids=[pool[1]["id"]], mcq_count=4)
+    mcq3 = questions(d3, "mcq")
+    assert len(mcq3) == 4 and mcq3[0]["text"] == pool[1]["text"] and mcq3[0]["source"] == "bank"
+    assert sum(q["source"] == "bank" for q in mcq3) == 1 and sum(q["source"] != "bank" for q in mcq3) == 3
+    assert d3["config"]["mcq_bank_count"] == 1
+
+
+def test_hand_picking_rules(admin):
+    o, ap1, a1 = approved_app(admin, "one@gmail.com")
+    ready(admin, generate(admin, a1["id"], mcq_count=3))
+    a2 = _second_application(admin, o, "two@gmail.com")
+    pool = admin.get("/api/assessments/bank-questions", params={"application_id": a2["id"]}).json()["items"]
+    body = lambda **cfg: {"application_id": a2["id"], "config": cfg}  # noqa: E731
+    # An unknown or unavailable question is refused, not silently dropped.
+    assert admin.post("/api/assessments", json=body(question_source="bank", mcq_question_ids=[999999])).status_code == 422
+    # Picking only makes sense for bank and hybrid.
+    assert admin.post("/api/assessments", json=body(question_source="resume", mcq_question_ids=[pool[0]["id"]])).status_code == 422
+    # Hybrid still needs at least one generated question (picked must be fewer than the total).
+    assert admin.post("/api/assessments", json=body(question_source="hybrid", mcq_question_ids=[p["id"] for p in pool[:3]], mcq_count=3)).status_code == 422
+    # Duplicates in the selection count once.
+    d = generate(admin, a2["id"], question_source="bank", mcq_question_ids=[pool[0]["id"], pool[0]["id"]])
+    assert [q["text"] for q in questions(d, "mcq")] == [pool[0]["text"]]
+    # Only staff who may generate assessments can search the bank.
+    from tests.conftest import applicant_client
+    assert applicant_client("nosy@gmail.com").get("/api/assessments/bank-questions", params={"application_id": a2["id"]}).status_code == 404  # applicants are told nothing about staff areas
