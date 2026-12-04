@@ -12,6 +12,7 @@ import {
   LogOut,
   Menu,
   X,
+  ArrowLeft,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { api } from "@/services/api";
@@ -293,10 +294,25 @@ function pageTitle(pathname: string, items: NavItem[]): string {
   return "";
 }
 
+/**
+ * In-app trail of pages visited, so "Back" returns to the previous page or module without bouncing between
+ * two pages. It is a link, so the unsaved-changes guard on forms still asks before leaving.
+ */
+function useBackTarget(path: string): string | null {
+  const stack = useRef<string[]>([]);
+  const s = stack.current;
+  if (s[s.length - 1] !== path) {
+    if (s.length >= 2 && s[s.length - 2] === path) s.pop(); // went back
+    else { s.push(path); if (s.length > 50) s.shift(); }
+  }
+  return s.length >= 2 ? s[s.length - 2] : null;
+}
+
 export default function AppLayout() {
   const { user, hasPermission } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
+  const backTo = useBackTarget(location.pathname + location.search);
 
   const navigate = useNavigate();
   const [collapsed, toggleCollapsed] = useCollapsed();
@@ -410,6 +426,11 @@ export default function AppLayout() {
             <Menu className="size-5" />
           </button>
 
+          {backTo && (
+            <Link to={backTo} aria-label="Go back to the previous page" className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100">
+              <ArrowLeft className="size-4" aria-hidden /> Back
+            </Link>
+          )}
           <p className="hidden min-w-0 truncate text-[15px] font-semibold text-slate-900 sm:block" data-testid="page-title">{title}</p>
           <div className="flex-1" />
 
