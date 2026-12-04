@@ -50,6 +50,13 @@ def test_profile_save_completion_and_validation():
     p = c.put("/api/applicants/profile", json={**PROFILE, "education": []}).json()
     assert p["education"] == []
 
+    # An education entry needs a graduation year, and an address (when given) must be a real one.
+    no_year = {**PROFILE, "education": [{"degree": "B.E.", "institution": "REC"}]}
+    assert c.put("/api/applicants/profile", json=no_year).status_code == 422
+    assert c.put("/api/applicants/profile", json={**PROFILE, "address": "abc"}).status_code == 422
+    assert c.put("/api/applicants/profile", json={**PROFILE, "address": "   "}).json()["address"] is None
+    assert c.put("/api/applicants/profile", json={**PROFILE, "address": "12  Anna Salai,  Chennai"}).json()["address"] == "12 Anna Salai, Chennai"
+
     assert c.get("/api/applicants/profile").status_code == 200
 
 

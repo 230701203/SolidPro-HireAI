@@ -75,4 +75,4 @@ def test_other_hosts_and_grade_formats(admin):
     c = applicant_client("fmt@gmail.com")
     assert put(c, linkedin_url="https://in.linkedin.com/in/dev", portfolio_url="https://my.site/x").status_code == 200
     for g in ("72%", "8.5/10", "3.4 GPA", "8"):
-        assert put(c, education=[{"degree": "B.E.", "institution": "REC", "grade": g}]).status_code == 200
+        assert put(c, education=[{"degree": "B.E.", "institution": "REC", "graduation_year": 2024, "grade": g}]).status_code == 200

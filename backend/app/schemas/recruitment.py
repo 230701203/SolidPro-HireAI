@@ -215,13 +215,13 @@ class EducationIn(BaseModel):
     degree: str = Field(min_length=2, max_length=150)
     institution: str = Field(min_length=2, max_length=200)
     department: str | None = Field(default=None, max_length=150)
-    graduation_year: int | None = Field(default=None, ge=1970)
+    graduation_year: int = Field(ge=1970)  # the form always asks for it; an entry without one is unusable for screening
     grade: str | None = Field(default=None, max_length=50)
 
     @field_validator("graduation_year")
     @classmethod
-    def _year(cls, v: int | None) -> int | None:
-        if v is not None and v > date.today().year + 6:
+    def _year(cls, v: int) -> int:
+        if v > date.today().year + 6:
             raise ValueError(f"Enter a year between 1970 and {date.today().year + 6}")
         return v
 
@@ -303,6 +303,16 @@ class ProfileIn(BaseModel):
         want = _HOSTS.get(info.field_name)
         if want and not (host == want[0] or host.endswith("." + want[0])):
             raise ValueError(f"Enter your {want[1]} link (it should be on {want[0]})")
+        return v
+
+    @field_validator("address")
+    @classmethod
+    def _address(cls, v: str | None) -> str | None:
+        if v is None or not v.strip():
+            return None
+        v = re.sub(r"\s+", " ", v.strip())
+        if len(v) < 5:
+            raise ValueError("Enter your full address (at least 5 characters)")
         return v
 
     @field_validator("city", "state", "country")
