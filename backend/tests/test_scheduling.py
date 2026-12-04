@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import select, text
 
 from app.database import SessionLocal
-from app.models import AuditLog, EmailLog, TestAttempt
+from app.models import AssessmentSchedule, AuditLog, EmailLog, TestAttempt
 from app.models.base import utcnow
 from app.services import attempt_service
 from app.services.question_bank_service import sync_seed_bank
@@ -463,6 +463,76 @@ def test_monitoring_summary_flags_for_review_but_never_changes_the_attempt(case)
     # Flagged is information only: the attempt carries on and can still be submitted normally.
     assert ap.get(f"/api/attempts/{att['id']}").json()["status"] == "in_progress"
     assert ap.get(f"/api/attempts/{att['id']}").json()["tab_switches"] == 5
+
+
+# ------------------------------------------------------------------ redo
+
+
+def redo(admin, s, reason="Browser crashed during the test", start=-0.1, end=3, **kw):
+    return admin.post(f"/api/schedules/{s['id']}/redo", json={"reason": reason, "window_start": iso(start), "window_end": iso(end), **kw})
+
+
+def test_redo_gives_a_finished_test_a_new_attempt_and_keeps_the_old_one(case):
+    admin, ap, a, d, s = case
+    att = accepted_start(ap, s)
+    assert ap.post(f"/api/attempts/{att['id']}/submit", headers=sess(att)).status_code == 200
+    before = admin.get(f"/api/schedules/{s['id']}").json()
+    assert before["status"] == "completed" and before["can_redo"] is True and before["redone_as_id"] is None
+
+    r = redo(admin, s, instructions="Please close other apps first.")
+    assert r.status_code == 201, r.text
+    new = r.json()
+    assert new["id"] != s["id"] and new["redo_of_id"] == s["id"] and new["is_redo"] is True and new["redo_reason"] == "Browser crashed during the test"
+    assert new["status"] == "invited" and new["attempt"] is None  # a fresh, upcoming test
+
+    old = admin.get(f"/api/schedules/{s['id']}").json()
+    assert old["status"] == "completed" and old["redone_as_id"] == new["id"] and old["can_redo"] is False
+    assert old["attempt"]["id"] == att["id"] and old["attempt"]["status"] == "submitted"  # the earlier attempt is untouched
+    assert any(e["kind"] == "redo_scheduled" for e in old["events"]) and any(e["kind"] == "redo_created" for e in new["events"])
+    assert {i["id"]: i["is_redo"] for i in admin.get("/api/schedules").json()["items"]} == {s["id"]: False, new["id"]: True}
+
+    # The candidate sees the new invitation, takes it as a brand new attempt, and the first result is still there.
+    assert ap.post(f"/api/test-invitations/{new['id']}/accept").status_code == 200
+    att2 = start(ap, new).json()
+    assert att2["id"] != att["id"]
+    assert admin.get(f"/api/schedules/{s['id']}").json()["attempt"]["id"] == att["id"]
+    assert ap.post(f"/api/attempts/{att2['id']}/submit", headers=sess(att2)).status_code == 200
+
+
+def test_redo_rules(case):
+    admin, ap, a, d, s = case
+    # An upcoming test is edited or cancelled, not redone.
+    r = redo(admin, s)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "not_redoable"
+    att = accepted_start(ap, s)
+    assert redo(admin, s).status_code == 409  # in progress
+    assert ap.post(f"/api/attempts/{att['id']}/submit", headers=sess(att)).status_code == 200
+    # A reason is required, and the window has to make sense.
+    assert redo(admin, s, reason="no").status_code == 422
+    assert redo(admin, s, start=1, end=-1).status_code == 422
+    assert redo(admin, s, start=-3, end=-2).status_code == 422  # window already over
+    first = redo(admin, s)
+    assert first.status_code == 201
+    # Only one redo at a time...
+    again = redo(admin, s)
+    assert again.status_code == 409 and again.json()["error"]["code"] == "already_redone"
+    # ...but if that redo is cancelled the test can be redone again.
+    assert admin.post(f"/api/schedules/{first.json()['id']}/cancel", json={"reason": "Candidate unavailable"}).status_code == 200
+    assert admin.get(f"/api/schedules/{s['id']}").json()["can_redo"] is True
+    assert redo(admin, s).status_code == 201
+
+
+def test_a_missed_test_can_be_redone_and_applicants_cannot_redo(case):
+    admin, ap, a, d, s = case
+    with SessionLocal() as db:  # the window passed without the candidate taking it
+        row = db.get(AssessmentSchedule, s["id"])
+        row.window_start, row.window_end, row.link_expires_at = datetime.now(UTC) - timedelta(hours=5), datetime.now(UTC) - timedelta(hours=2), datetime.now(UTC) - timedelta(hours=2)
+        db.commit()
+    assert admin.get(f"/api/schedules/{s['id']}").json()["status"] == "expired"
+    assert ap.post(f"/api/schedules/{s['id']}/redo", json={"reason": "Please let me retry", "window_start": iso(0), "window_end": iso(3)}).status_code == 404
+    r = redo(admin, s, reason="Candidate was ill on the day")
+    assert r.status_code == 201 and r.json()["redo_of_id"] == s["id"]
+    assert ap.get(f"/api/test-invitations/{r.json()['id']}").status_code == 200  # the candidate can open the new invitation
 
 
 # ------------------------------------------------------------------ reschedule

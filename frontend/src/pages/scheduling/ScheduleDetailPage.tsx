@@ -85,6 +85,7 @@ export default function ScheduleDetailPage() {
   const qc = useQueryClient();
   const toast = useToast();
   const [edit, setEdit] = useState(false);
+  const [redo, setRedo] = useState(false);
   const [cancel, setCancel] = useState(false);
   const [reason, setReason] = useState("");
   const [decide, setDecide] = useState<RescheduleItem | null>(null);
@@ -120,7 +121,9 @@ export default function ScheduleDetailPage() {
       <PageHeader title={s.candidate_name} description={`${s.opening_title} · ${s.assessment_title} (v${s.version})`} actions={<Link to="/schedules" className="text-sm text-brand-700 hover:underline">← All schedules</Link>} />
       {s.is_mock && <div className="mb-4"><Alert kind="warning"><strong>MOCK content.</strong> This assessment was generated in mock mode.</Alert></div>}
       <Card className="mb-6 p-5">
-        <div className="flex flex-wrap items-center gap-3"><ScheduleStatusBadge status={s.status} />{pending.length > 0 && <Badge tone="amber">Reschedule requested</Badge>}</div>
+        <div className="flex flex-wrap items-center gap-3"><ScheduleStatusBadge status={s.status} />{pending.length > 0 && <Badge tone="amber">Reschedule requested</Badge>}{s.redo_of_id && <Badge tone="blue">Redo</Badge>}</div>
+        {s.redo_of_id && <p className="mt-2 text-sm text-slate-600">Redo of <Link to={`/schedules/${s.redo_of_id}`} className="font-medium text-brand-700 hover:underline">the earlier test</Link>{s.redo_reason ? `: ${s.redo_reason}` : ""}</p>}
+        {s.redone_as_id && <p className="mt-2 text-sm text-slate-600">This test was redone: <Link to={`/schedules/${s.redone_as_id}`} className="font-medium text-brand-700 hover:underline">open the new attempt</Link>. This attempt and its result are kept.</p>}
         <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
           <div><dt className="text-slate-500">Window</dt><dd>{formatDateTime(s.window_start)} to {formatDateTime(s.window_end)}</dd></div>
           <div><dt className="text-slate-500">Duration</dt><dd>{s.duration_minutes} minutes once started</dd></div>
@@ -130,6 +133,7 @@ export default function ScheduleDetailPage() {
           {s.cancel_reason && <div><dt className="text-slate-500">Cancelled</dt><dd>{s.cancel_reason}</dd></div>}
           {s.instructions && <div className="sm:col-span-2"><dt className="text-slate-500">Instructions</dt><dd className="whitespace-pre-wrap">{s.instructions}</dd></div>}
         </dl>
+        {s.can_redo && <div className="mt-4"><Button variant="secondary" onClick={() => setRedo(true)}>Redo test</Button><p className="mt-1 text-xs text-slate-500">Give the applicant another attempt with a new invitation. The current attempt and result are kept.</p></div>}
         {s.can_edit && (
           <div className="mt-4 flex flex-wrap gap-2">
             <Button variant="secondary" onClick={() => setEdit(true)}>Edit</Button>
@@ -202,6 +206,7 @@ export default function ScheduleDetailPage() {
         </ul>
       </Card>
 
+      {redo && <ScheduleDialog applicationId={s.application_id} redoOf={s} durationMinutes={s.duration_minutes} onClose={() => setRedo(false)} onDone={() => refresh()} />}
       {edit && <ScheduleDialog applicationId={s.application_id} existing={s} durationMinutes={s.duration_minutes} onClose={() => setEdit(false)} onDone={(r) => { if (r.invite_link) setLink(r.invite_link); }} />}
       {decide && <DecisionDialog schedule={s} req={decide} onClose={() => setDecide(null)} />}
       <Modal open={cancel} onClose={() => setCancel(false)} title="Cancel this schedule"
