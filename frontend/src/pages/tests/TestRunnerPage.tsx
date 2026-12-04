@@ -40,6 +40,20 @@ function speak(text: string) {
   return true;
 }
 
+/** A recorder format this browser can really produce (Safari makes mp4, Firefox ogg, Chrome webm); the server accepts all three. */
+function recorderType(): string | undefined {
+  const want = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
+  return typeof MediaRecorder.isTypeSupported === "function" ? want.find((t) => MediaRecorder.isTypeSupported(t)) : undefined;
+}
+
+/** Plain-language reason a microphone could not be opened, with what to do about it. */
+function micProblem(e: unknown): string {
+  const name = (e as { name?: string })?.name;
+  if (name === "NotFoundError" || name === "OverconstrainedError") return "No microphone was found. Plug one in (or turn it on in your system settings), then try again.";
+  if (name === "NotReadableError" || name === "AbortError") return "Your microphone could not be started. It may be in use by another app (a call or recorder). Close it and try again.";
+  return "Microphone access was blocked. Click the lock icon in your browser's address bar, allow the microphone, then try again.";
+}
+
 function SpeakingQuestion({ q, attemptId, headers, seconds, onChange, report, onClosed }: {
   q: TakeQuestion; attemptId: number; headers: Record<string, string>; seconds: number; onChange: (patch: Partial<TakeQuestion>) => void;
   report: (k: ClientEventKind) => void; onClosed: (code?: string) => void;
@@ -49,7 +63,10 @@ function SpeakingQuestion({ q, attemptId, headers, seconds, onChange, report, on
   const [left, setLeft] = useState(seconds);
   const [pending, setPending] = useState<{ blob: Blob; ms: number } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [level, setLevel] = useState(0);
+  const [quiet, setQuiet] = useState(false);
   const rec = useRef<MediaRecorder | null>(null);
+  const meterStop = useRef<(() => void) | null>(null);
   const timer = useRef<number | null>(null);
   const playsLeft = (q.plays_allowed ?? 1) - q.plays_used;
   const takesLeft = (q.recordings_allowed ?? 1) - q.recordings_used;
@@ -89,26 +106,62 @@ function SpeakingQuestion({ q, attemptId, headers, seconds, onChange, report, on
 
   const stop = useCallback(() => {
     if (timer.current) window.clearInterval(timer.current);
+    meterStop.current?.();
     if (rec.current && rec.current.state !== "inactive") rec.current.stop();
   }, []);
   useEffect(() => () => stop(), [stop]);
 
   const record = async () => {
     setMsg(null);
-    if (typeof MediaRecorder === "undefined" || !navigator.mediaDevices?.getUserMedia) { setMsg("This browser cannot record audio. Please use a current version of Chrome, Edge or Safari."); report("recording_failed"); return; }
+    setQuiet(false);
+    if (typeof MediaRecorder === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      setMsg(window.isSecureContext === false
+        ? "Recording only works on a secure page (https, or localhost). Open the test from its https address."
+        : "This browser cannot record audio. Please use a current version of Chrome, Edge, Firefox or Safari.");
+      report("recording_failed");
+      return;
+    }
     let stream: MediaStream;
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { report("mic_denied"); setMsg("Microphone access was blocked. Allow the microphone in your browser's address bar, then try again."); return; }
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { report("mic_denied"); setMsg(micProblem(e)); return; }
     const chunks: Blob[] = [];
-    const r = new MediaRecorder(stream);
+    let r: MediaRecorder;
+    try { const type = recorderType(); r = type ? new MediaRecorder(stream, { mimeType: type }) : new MediaRecorder(stream); } catch {
+      stream.getTracks().forEach((t) => t.stop()); report("recording_failed"); setMsg("Your browser could not start recording. Try another browser (Chrome, Edge, Firefox or Safari)."); return;
+    }
     const startedAt = Date.now();
     rec.current = r;
     r.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    r.onerror = () => { report("recording_failed"); setMsg("Recording was interrupted. Check your microphone and try again."); stop(); };
     r.onstop = () => {
       stream.getTracks().forEach((t) => t.stop());
+      meterStop.current?.();
       setRecording(false);
+      setLevel(0);
       const ms = Date.now() - startedAt;
-      void upload(new Blob(chunks, { type: r.mimeType || "audio/webm" }), ms);
+      const blob = new Blob(chunks, { type: r.mimeType || "audio/webm" });
+      if (blob.size < 500 || ms < 500) { setMsg("Nothing was recorded. Check your microphone is on, then press Record answer again and speak before pressing Stop. This did not use up an attempt."); return; }
+      void upload(blob, ms);
     };
+    // Unplugged or revoked mid-answer: end the take cleanly instead of leaving a silent recorder running.
+    stream.getAudioTracks()[0]?.addEventListener("ended", () => { report("recording_failed"); stop(); });
+    // Live level so the candidate can see the microphone is hearing them (best effort: not every browser has it).
+    try {
+      const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (Ctx) {
+        const ctx = new Ctx(); const an = ctx.createAnalyser(); an.fftSize = 512; ctx.createMediaStreamSource(stream).connect(an);
+        const buf = new Uint8Array(an.fftSize); let ticks = 0; let heard = false;
+        const t = window.setInterval(() => {
+          an.getByteTimeDomainData(buf);
+          let peak = 0; for (const v of buf) peak = Math.max(peak, Math.abs(v - 128));
+          const lv = Math.min(100, Math.round((peak / 128) * 250));
+          if (lv > 10) heard = true;
+          ticks += 1; setLevel(lv);
+          if (ticks === 30) setQuiet(!heard); // 3 seconds of silence
+          if (heard && ticks > 30) setQuiet(false);
+        }, 100);
+        meterStop.current = () => { window.clearInterval(t); void ctx.close?.().catch(() => undefined); meterStop.current = null; };
+      }
+    } catch { /* no meter */ }
     r.start();
     setRecording(true);
     setLeft(seconds);
@@ -129,11 +182,13 @@ function SpeakingQuestion({ q, attemptId, headers, seconds, onChange, report, on
           <>
             <span className="inline-flex items-center gap-2 rounded-full bg-red-50 px-3 py-1 text-sm font-medium text-red-700" role="status"><span className="size-2 animate-pulse rounded-full bg-red-600" /> Recording… {left}s left</span>
             <Button variant="secondary" onClick={stop}>Stop</Button>
+            <div className="h-2 w-28 overflow-hidden rounded-full bg-slate-200" role="meter" aria-label="Microphone level" aria-valuemin={0} aria-valuemax={100} aria-valuenow={level}><div className="h-full bg-emerald-500 transition-all" style={{ width: `${level}%` }} /></div>
           </>
         )}
         <span className="text-sm text-slate-600">{takesLeft} recording attempt(s) left</span>
       </div>
       {q.plays_used < 1 && <p className="text-xs text-slate-500">Play the sentence first to enable recording.</p>}
+      {recording && quiet && <Alert kind="warning">We can't hear anything yet. Check your microphone is on and not muted, and speak closer to it.</Alert>}
       {busy && <p className="text-sm text-slate-600">Saving your recording…</p>}
       {pending && !busy && <Button variant="secondary" onClick={() => void upload(pending.blob, pending.ms)}>Retry upload</Button>}
       {msg && <Alert kind={msg === "Recording saved." ? "success" : "warning"}>{msg}</Alert>}
