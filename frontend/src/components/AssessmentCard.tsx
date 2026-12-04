@@ -3,7 +3,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ClipboardCheck } from "lucide-react";
 import { api, errorMessage } from "@/services/api";
-import { Alert, Button, Card, Field, Modal, Select, TextInput } from "@/components/ui";
+import { Alert, Button, Card, Field, Modal, Select } from "@/components/ui";
+import NumberField from "@/components/NumberField";
 import { AssessmentStatusBadge } from "@/pages/assessments/AssessmentsPage";
 import { useAuth } from "@/contexts/AuthContext";
 import type { AssessmentDetail, AssessmentListItem, Difficulty, Page } from "@/types";
@@ -39,7 +40,7 @@ function GenerateDialog({ applicationId, onClose }: { applicationId: number; onC
     onSuccess: (d) => { void qc.invalidateQueries({ queryKey: ["assessments"] }); navigate(`/assessments/${d.id}`); },
     onError: (e) => setErr(errorMessage(e)),
   });
-  const num = (k: keyof typeof counts, max: number, min = 1) => (e: React.ChangeEvent<HTMLInputElement>) => setCounts((c) => ({ ...c, [k]: Math.max(min, Math.min(max, Number(e.target.value) || min)) }));
+  const setCount = (k: keyof typeof counts) => (v: number) => setCounts((c) => ({ ...c, [k]: v }));
   const minMcq = mode === "hybrid" ? 2 : 1;
   const bankShort = available !== undefined && (mode === "bank" ? available < counts.mcq_count : mode === "hybrid" ? available < hybridBank : false);
   return (
@@ -68,11 +69,11 @@ function GenerateDialog({ applicationId, onClose }: { applicationId: number; onC
             {bankShort && <Alert kind="warning">{available === 0 ? "The bank has no matching questions yet." : `The bank only has ${available} matching question${available === 1 ? "" : "s"}.`} {mode === "bank" ? "The MCQ section will have fewer questions than requested; you can add more manually." : "The generator will fill the rest."}</Alert>}
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Difficulty" htmlFor="g-diff"><Select id="g-diff" value={difficulty} onChange={(e) => setDifficulty(e.target.value as Difficulty)}><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></Select></Field>
-              <Field label="Duration (minutes)" htmlFor="g-dur"><TextInput id="g-dur" type="number" min={10} max={240} value={duration} onChange={(e) => setDuration(Math.max(10, Math.min(240, Number(e.target.value) || 10)))} /></Field>
-              <Field label="MCQ questions" htmlFor="g-mcq"><TextInput id="g-mcq" type="number" min={minMcq} max={40} value={counts.mcq_count} onChange={num("mcq_count", 40, minMcq)} /></Field>
-              {mode === "hybrid" && <Field label="of which from the bank" htmlFor="g-bank"><TextInput id="g-bank" type="number" min={1} max={counts.mcq_count - 1} value={hybridBank} onChange={(e) => setBankCount(Number(e.target.value) || 1)} /></Field>}
-              <Field label="Aptitude questions" htmlFor="g-apt"><TextInput id="g-apt" type="number" min={1} max={30} value={counts.aptitude_count} onChange={num("aptitude_count", 30)} /></Field>
-              <Field label="Repeat the Sentence items" htmlFor="g-rs"><TextInput id="g-rs" type="number" min={1} max={15} value={counts.rs_count} onChange={num("rs_count", 15)} /></Field>
+              <NumberField id="g-dur" label="Duration (minutes)" value={duration} onChange={setDuration} min={10} max={240} unit={["minute", "minutes"]} />
+              <NumberField id="g-mcq" label="MCQ questions" value={counts.mcq_count} onChange={setCount("mcq_count")} min={minMcq} max={40} unit={["question", "questions"]} />
+              {mode === "hybrid" && <NumberField id="g-bank" label="of which from the bank" value={hybridBank} onChange={setBankCount} min={1} max={Math.max(1, counts.mcq_count - 1)} unit={["question", "questions"]} />}
+              <NumberField id="g-apt" label="Aptitude questions" value={counts.aptitude_count} onChange={setCount("aptitude_count")} min={1} max={30} unit={["question", "questions"]} />
+              <NumberField id="g-rs" label="Repeat the Sentence items" value={counts.rs_count} onChange={setCount("rs_count")} min={1} max={15} unit={["item", "items"]} />
             </div>
           </>
         )}
