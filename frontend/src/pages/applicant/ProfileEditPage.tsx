@@ -193,7 +193,7 @@ export default function ProfileEditPage() {
                     {k === "twelfth" && (
                       <div role="radiogroup" aria-label="12th or Diploma" className="inline-flex rounded-lg border border-slate-200 p-0.5 text-xs">
                         {(["12th", "Diploma"] as const).map((o) => (
-                          <label key={o} className={`cursor-pointer rounded-md px-2.5 py-1 ${kind === o ? "bg-brand-600 text-white" : "text-slate-600"}`}>
+                          <label key={o} className={`relative cursor-pointer rounded-md px-2.5 py-1 ${kind === o ? "bg-brand-600 text-white" : "text-slate-600"}`}>
                             <input type="radio" value={o} className="sr-only" {...register("twelfth_kind")} />{o}
                           </label>
                         ))}

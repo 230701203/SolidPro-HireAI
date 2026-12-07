@@ -440,7 +440,7 @@ export default function AppLayout() {
           <ProfileMenu />
         </header>
 
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+        <main className="relative flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
           <div className="mx-auto max-w-6xl">
             <Outlet />
           </div>
