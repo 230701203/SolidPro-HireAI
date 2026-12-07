@@ -12,6 +12,32 @@ def _aware(v: datetime | None) -> datetime | None:
     return v
 
 
+class RedoRequest(BaseModel):
+    """Give a candidate another go at a finished or missed test: a new schedule for the same application."""
+    reason: str = Field(min_length=5, max_length=500)
+    window_start: datetime
+    window_end: datetime
+    duration_minutes: int | None = Field(default=None, ge=5, le=240)
+    instructions: str | None = Field(default=None, max_length=3000)
+    link_expires_at: datetime | None = None
+
+    _tz = field_validator("window_start", "window_end", "link_expires_at")(_aware)
+
+    @field_validator("reason")
+    @classmethod
+    def _reason(cls, v: str) -> str:
+        v = v.strip()
+        if len(v) < 5:
+            raise ValueError("Give a short reason (at least 5 characters)")
+        return v
+
+    @model_validator(mode="after")
+    def _order(self):
+        if self.window_end <= self.window_start:
+            raise ValueError("The window must end after it starts")
+        return self
+
+
 class ScheduleCreate(BaseModel):
     application_id: int
     window_start: datetime
@@ -137,6 +163,7 @@ class ScheduleListItem(BaseModel):
     pending_reschedule: bool
     attempt_status: AttemptStatus | None
     monitoring_flagged: bool = False  # the attempt crossed a review threshold (see MonitoringSummary)
+    is_redo: bool = False
 
 
 class ScheduleDetail(ScheduleListItem):
@@ -154,6 +181,10 @@ class ScheduleDetail(ScheduleListItem):
     attempt: AttemptSummary | None
     can_edit: bool
     can_manage: bool
+    redo_of_id: int | None = None
+    redo_reason: str | None = None
+    redone_as_id: int | None = None  # the newer schedule that redoes this one
+    can_redo: bool = False
     evaluation_id: int | None = None
     monitoring: MonitoringSummary | None = None
     invite_link: str | None = None  # present only in the response that created / resent the invitation

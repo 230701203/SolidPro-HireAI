@@ -44,7 +44,7 @@ export default function SchedulesPage() {
                     <td className={td}><Link to={`/schedules/${s.id}`} className="font-medium text-slate-900 hover:underline">{s.candidate_name}</Link><span className="block text-xs text-slate-500">{s.opening_title}</span></td>
                     <td className={`${td} text-sm`}>{formatDateTime(s.window_start)}<span className="block text-xs text-slate-500">to {formatDateTime(s.window_end)}</span></td>
                     <td className={`${td} tabular-nums`}>{s.duration_minutes} min</td>
-                    <td className={td}><div className="flex flex-wrap gap-1"><ScheduleStatusBadge status={s.status} />{s.pending_reschedule && <Badge tone="amber">Reschedule requested</Badge>}{s.monitoring_flagged && <Badge tone="amber">Needs a closer look</Badge>}</div></td>
+                    <td className={td}><div className="flex flex-wrap gap-1"><ScheduleStatusBadge status={s.status} />{s.pending_reschedule && <Badge tone="amber">Reschedule requested</Badge>}{s.monitoring_flagged && <Badge tone="amber">Needs a closer look</Badge>}{s.is_redo && <Badge tone="blue">Redo</Badge>}</div></td>
                   </tr>
                 ))}
               </tbody>
