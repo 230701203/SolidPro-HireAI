@@ -12,7 +12,7 @@ import type { MonitoringSummary, RecordingItem, RescheduleItem, ScheduleDetail }
 function MonitoringCard({ m }: { m: MonitoringSummary }) {
   const tiles: [string, number][] = [
     ["Tab switches", m.tab_switches], ["Camera turned off", m.camera_off], ["Camera blocked", m.camera_denied], ["Copy / paste", m.copy_paste],
-    ["Connection drops", m.offline], ["Full-screen exits", m.fullscreen_exits], ["Microphone problems", m.mic_problems], ["Face check events", m.face_events],
+    ["Connection drops", m.offline], ["Full-screen exits", m.fullscreen_exits], ["Microphone problems", m.mic_problems], ["Face check events", m.face_events], ["Camera covered", m.camera_covered],
   ];
   return (
     <Card className="p-5">

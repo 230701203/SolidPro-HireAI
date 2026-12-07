@@ -462,7 +462,7 @@ export interface ScheduleListItem {
 }
 export interface MonitoringSummary {
   tab_switches: number; camera_off: number; camera_denied: number; copy_paste: number; offline: number; fullscreen_exits: number;
-  mic_problems: number; face_events: number; flagged: boolean; flag_reasons: string[];
+  mic_problems: number; face_events: number; camera_covered: number; flagged: boolean; flag_reasons: string[];
 }
 export interface ScheduleDetail extends ScheduleListItem {
   assessment_id: number; version: number; is_mock: boolean; instructions: string | null; link_expires_at: string; accepted_at: string | null;
