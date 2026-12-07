@@ -36,4 +36,11 @@ describe("Back button", () => {
     expect(where()).toBe("/start"); // not /b again
     expect(back()).not.toBeInTheDocument();
   });
+
+  it("keeps hidden form controls inside the scrolling content area (they once made the page scroll by themselves)", () => {
+    wrap();
+    // sr-only controls are absolutely positioned; without a positioned parent they escape the scroll area,
+    // add blank space under the page and make the browser jump to them when focused.
+    expect(screen.getByRole("main")).toHaveClass("relative");
+  });
 });
