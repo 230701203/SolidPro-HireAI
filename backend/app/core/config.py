@@ -43,6 +43,7 @@ class Settings(BaseSettings):
     monitoring_camera_off_flag: int = 3
     monitoring_copy_paste_flag: int = 5
     monitoring_face_event_flag: int = 3
+    monitoring_camera_covered_flag: int = 2
 
     upload_dir: str = "./storage"
     max_upload_mb: int = 5

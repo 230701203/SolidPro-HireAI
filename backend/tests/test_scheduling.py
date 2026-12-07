@@ -460,6 +460,12 @@ def test_monitoring_summary_flags_for_review_but_never_changes_the_attempt(case)
     assert any("left the test tab: 5" in r for r in d2["monitoring"]["flag_reasons"]) and any("camera turned off: 3" in r for r in d2["monitoring"]["flag_reasons"])
     assert d2["monitoring_flagged"] is True
     assert [i for i in admin.get("/api/schedules").json()["items"] if i["id"] == s["id"]][0]["monitoring_flagged"] is True
+    # A covered camera is counted on its own and flagged at 2; it is information only like the rest.
+    post("camera_covered")
+    assert admin.get(f"/api/schedules/{s['id']}").json()["monitoring"]["camera_covered"] == 1
+    post("camera_covered", "no_face", "multiple_faces")
+    m3 = admin.get(f"/api/schedules/{s['id']}").json()["monitoring"]
+    assert m3["camera_covered"] == 2 and m3["face_events"] == 2 and any("camera looked covered: 2" in r for r in m3["flag_reasons"])
     # Flagged is information only: the attempt carries on and can still be submitted normally.
     assert ap.get(f"/api/attempts/{att['id']}").json()["status"] == "in_progress"
     assert ap.get(f"/api/attempts/{att['id']}").json()["tab_switches"] == 5

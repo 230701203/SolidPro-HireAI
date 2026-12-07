@@ -332,7 +332,7 @@ def monitoring_summary(db: Session, sch: AssessmentSchedule) -> MonitoringSummar
     m = MonitoringSummary(
         tab_switches=n("client_tab_hidden"), camera_off=n("client_camera_off"), camera_denied=n("client_camera_denied"),
         copy_paste=n("client_copy", "client_paste"), offline=n("client_offline"), fullscreen_exits=n("client_fullscreen_exit"),
-        mic_problems=n("client_mic_denied", "client_recording_failed"), face_events=n("client_no_face", "client_multiple_faces"),
+        mic_problems=n("client_mic_denied", "client_recording_failed"), face_events=n("client_no_face", "client_multiple_faces"), camera_covered=n("client_camera_covered"),
     )
     s = get_settings()
     for count, limit, label in (
@@ -340,6 +340,7 @@ def monitoring_summary(db: Session, sch: AssessmentSchedule) -> MonitoringSummar
         (m.camera_off, s.monitoring_camera_off_flag, "camera turned off"),
         (m.copy_paste, s.monitoring_copy_paste_flag, "copy or paste attempts"),
         (m.face_events, s.monitoring_face_event_flag, "face not clearly visible"),
+        (m.camera_covered, s.monitoring_camera_covered_flag, "camera looked covered"),
     ):
         if limit > 0 and count >= limit:
             m.flag_reasons.append(f"{label}: {count} time{'s' if count != 1 else ''} (flag at {limit})")

@@ -114,7 +114,7 @@ export default function MyTestDetailPage() {
                 <CameraPreview stream={camera.stream} className="h-[90px] w-[120px]" />
                 <div className="space-y-2 text-sm">
                   {camera.status === "on"
-                    ? <p className="font-medium text-emerald-700" role="status">Your camera is on. Keep your face visible and your surroundings well lit.</p>
+                    ? <p className="font-medium text-emerald-700" role="status">Your camera is on. Keep your face visible and your surroundings well lit. A box appears around your face, and you will see a warning if the lens is covered. This check runs on your device; no pictures or video are saved or sent.</p>
                     : <Button variant="secondary" loading={camera.status === "requesting"} onClick={() => { setErr(null); void camera.start(); }}><Camera className="size-4" /> Turn on camera</Button>}
                   {camera.status === "denied" && <p className="text-red-700" role="alert">Camera access was blocked. Allow the camera in your browser's address bar, then try again.</p>}
                   {camera.status === "unsupported" && <p className="text-red-700" role="alert">This browser cannot use a camera. Please use a current version of Chrome, Edge or Safari.</p>}

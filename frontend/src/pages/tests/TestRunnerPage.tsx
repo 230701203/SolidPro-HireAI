@@ -7,7 +7,7 @@ import { Alert, Button, Modal, Spinner } from "@/components/ui";
 import CameraPreview from "@/components/CameraPreview";
 import TestInstructions from "@/components/TestInstructions";
 import { stopCamera, useCamera } from "@/proctoring/camera";
-import type { FaceEventKind } from "@/proctoring/faceMonitor";
+import { FACE_WARNINGS, type FaceEventKind, type FaceState } from "@/proctoring/faceMonitor";
 import { sessionKey } from "./MyTestDetailPage";
 import type { TakeAttempt, TakeQuestion } from "@/types";
 
@@ -18,7 +18,7 @@ import type { TakeAttempt, TakeQuestion } from "@/types";
  * - Copy, cut, paste, drag and the right-click menu are blocked while the test is open. This is a deterrent only:
  *   a browser cannot truly stop someone using another device or window.
  * - The camera must be on to see the questions (a small preview and the tab-switch count sit in the header). The video
- *   stays in the browser; face checks can plug in later through proctoring/faceMonitor.ts.
+ *   stays in the browser; the face check (proctoring/faceMonitor.ts) runs on the device and sends only events.
  * - A browser cannot prevent switching tabs. It can only notice it, so we show a warning when the applicant
  *   comes back and report it. Reports are for reviewers' context ONLY: nothing here ends the test or fails anyone.
  */
@@ -211,6 +211,7 @@ export default function TestRunnerPage() {
   const [now, setNow] = useState(Date.now());
   const [offline, setOffline] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [faceState, setFaceState] = useState<FaceState>({ status: "starting", boxes: [] });
   const [leftCount, setLeftCount] = useState(0);
   const [closed, setClosed] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
@@ -348,13 +349,14 @@ export default function TestRunnerPage() {
           <div><h1 className="text-base font-semibold text-slate-900">{data.assessment_title}</h1><p className="text-xs text-slate-500">{answered} of {questions.length} answered</p></div>
           <div className="flex flex-wrap items-center gap-3">
             <span className={`text-sm font-semibold ${leftCount > 0 ? "text-red-600" : "text-slate-600"}`} role="status" aria-label={`Tab switches: ${leftCount}`}>Tab switches: {leftCount}</span>
-            <CameraPreview stream={camera.stream} className="h-[54px] w-[72px]" onFaceEvent={report} />
+            <CameraPreview stream={camera.stream} className="h-[54px] w-[72px]" onFaceEvent={report} onFaceState={setFaceState} />
             <span role="timer" aria-label="Time remaining" className={`rounded-md px-3 py-1 font-mono text-lg tabular-nums ${low ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-800"}`}>{fmt(remaining)}</span>
             <Button onClick={() => setConfirm(true)} loading={submitting}>Submit test</Button>
           </div>
         </div>
       </header>
       {notice && <div className="flex items-center justify-center gap-3 bg-amber-100 px-4 py-2 text-center text-sm text-amber-900" role="alert">{notice}{leftCount > 0 && <span className="text-xs">({leftCount} time{leftCount === 1 ? "" : "s"} away so far)</span>}<button type="button" onClick={() => setNotice(null)} className="rounded px-2 text-xs font-medium underline">Dismiss</button></div>}
+      {cameraOn && FACE_WARNINGS[faceState.status] && <div className="bg-amber-100 px-4 py-2 text-center text-sm text-amber-900" role="alert" data-testid="face-warning">{FACE_WARNINGS[faceState.status]}</div>}
       {offline && <div className="bg-amber-100 px-4 py-2 text-center text-sm text-amber-900" role="alert"><WifiOff className="mr-1 inline size-4" /> You appear to be offline. Your answers are kept here and will be saved when the connection returns. Keep this page open.</div>}
       {!cameraOn ? (
         <div className="mx-auto max-w-xl p-6">

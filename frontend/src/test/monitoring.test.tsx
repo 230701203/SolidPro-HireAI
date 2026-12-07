@@ -20,7 +20,7 @@ function wrap(path: string, route: string, el: ReactElement) {
     </QueryClientProvider>,
   );
 }
-const mon = (over: Partial<MonitoringSummary> = {}): MonitoringSummary => ({ tab_switches: 0, camera_off: 0, camera_denied: 0, copy_paste: 0, offline: 0, fullscreen_exits: 0, mic_problems: 0, face_events: 0, flagged: false, flag_reasons: [], ...over });
+const mon = (over: Partial<MonitoringSummary> = {}): MonitoringSummary => ({ tab_switches: 0, camera_off: 0, camera_denied: 0, copy_paste: 0, offline: 0, fullscreen_exits: 0, mic_problems: 0, face_events: 0, camera_covered: 0, flagged: false, flag_reasons: [], ...over });
 const sched = (monitoring: MonitoringSummary | null) => ({
   id: 9, application_id: 1, candidate_name: "Asha", opening_title: "Dev", assessment_title: "Dev test", status: "completed", window_start: "2026-11-20T09:00:00Z", window_end: "2026-11-21T09:00:00Z",
   duration_minutes: 45, pending_reschedule: false, attempt_status: "submitted", monitoring_flagged: !!monitoring?.flagged, assessment_id: 1, version: 1, is_mock: false, instructions: null,

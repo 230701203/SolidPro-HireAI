@@ -4,6 +4,7 @@ import { CheckCircle2, CircleDashed, Loader2, TriangleAlert, XCircle } from "luc
 import { Button, Card, PageHeader } from "@/components/ui";
 import CameraPreview from "@/components/CameraPreview";
 import { cameraSupported, useCamera } from "@/proctoring/camera";
+import { FACE_WARNINGS, type FaceState } from "@/proctoring/faceMonitor";
 
 type Result = "idle" | "running" | "pass" | "warn" | "fail";
 const ICON: Record<Result, ReactNode> = {
@@ -34,6 +35,7 @@ const audioCtor = (): AudioCtor | undefined => (typeof window === "undefined" ? 
 /** A pre-test check the candidate can run at any time. Nothing is recorded or uploaded; every device is released on leaving. */
 export default function SystemCheckPage() {
   const cam = useCamera();
+  const [face, setFace] = useState<FaceState>({ status: "starting", boxes: [] });
   const [browser, setBrowser] = useState<{ result: Result; missing: string[] }>({ result: "idle", missing: [] });
   const [mic, setMic] = useState<{ result: Result; level: number; note: string }>({ result: "idle", level: 0, note: "" });
   const [speaker, setSpeaker] = useState<{ result: Result; note: string }>({ result: "idle", note: "" });
@@ -143,7 +145,7 @@ export default function SystemCheckPage() {
             {browser.result === "idle" ? "Checks the features the test needs." : browser.missing.length ? <>Missing: <ul className="list-disc pl-5">{browser.missing.map((m) => <li key={m}>{m}</li>)}</ul></> : "Your browser supports everything the test needs."}
           </Row>
           <Row title="Camera" result={camResult} action={cam.status === "on" ? <Button variant="secondary" onClick={cam.stop}>Turn off</Button> : <Button variant="secondary" onClick={() => void cam.start()}>Turn on</Button>}>
-            <div className="flex items-center gap-3"><CameraPreview stream={cam.stream} className="h-[72px] w-24" /><p>{camNote}</p></div>
+            <div className="flex items-center gap-3"><CameraPreview stream={cam.stream} className="h-[108px] w-36" onFaceState={setFace} /><div><p>{camNote}</p>{cam.status === "on" && FACE_WARNINGS[face.status] && <p className="mt-1 text-amber-700" role="alert">{FACE_WARNINGS[face.status]}</p>}{cam.status === "on" && face.status === "ok" && <p className="mt-1 text-emerald-700">Face detected.</p>}</div></div>
           </Row>
           <Row title="Microphone" result={mic.result} action={<Button variant="secondary" onClick={() => void checkMic()}>Check</Button>}>
             {mic.result === "idle" ? "Speak and watch the meter move." : (
