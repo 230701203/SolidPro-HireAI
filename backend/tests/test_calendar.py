@@ -126,3 +126,32 @@ def test_requires_sign_in():
     from tests.conftest import new_client
     c = new_client()
     assert c.get("/api/calendar", params={"start": iso(0), "end": iso(24)}).status_code == 401
+
+
+def test_notes_are_private_to_their_author_and_validated(admin):
+    me = applicant_client("notes.one@gmail.com", complete=False, resume=False)
+    other = applicant_client("notes.two@gmail.com", complete=False, resume=False)
+    day = date.today().isoformat()
+    r = me.post("/api/calendar/notes", json={"note_date": day, "body": "  Call HR about the offer  "})
+    assert r.status_code == 201 and r.json()["body"] == "Call HR about the offer"
+    me.post("/api/calendar/notes", json={"note_date": (date.today() + timedelta(days=1)).isoformat(), "body": "Tomorrow"})
+    window = {"start": day, "end": (date.today() + timedelta(days=7)).isoformat()}
+    assert [n["body"] for n in me.get("/api/calendar/notes", params=window).json()] == ["Call HR about the offer", "Tomorrow"]
+    assert other.get("/api/calendar/notes", params=window).json() == []  # nobody else sees them
+    assert admin.get("/api/calendar/notes", params=window).json() == []
+    nid = r.json()["id"]
+    assert other.delete(f"/api/calendar/notes/{nid}").status_code == 404  # not yours looks like missing
+    assert me.delete(f"/api/calendar/notes/{nid}").status_code == 204
+    assert [n["body"] for n in me.get("/api/calendar/notes", params=window).json()] == ["Tomorrow"]
+    assert me.post("/api/calendar/notes", json={"note_date": day, "body": "   "}).status_code == 422
+    assert me.post("/api/calendar/notes", json={"note_date": day, "body": "x" * 1001}).status_code == 422
+    assert me.get("/api/calendar/notes", params={"start": day, "end": (date.today() + timedelta(days=90)).isoformat()}).status_code == 422
+
+
+def test_a_day_holds_a_limited_number_of_notes_and_notes_need_sign_in(admin):
+    from tests.conftest import new_client
+    day = date.today().isoformat()
+    for i in range(30):
+        assert admin.post("/api/calendar/notes", json={"note_date": day, "body": f"n{i}"}).status_code == 201
+    assert admin.post("/api/calendar/notes", json={"note_date": day, "body": "one too many"}).status_code == 422
+    assert new_client().get("/api/calendar/notes", params={"start": day, "end": day}).status_code == 401
