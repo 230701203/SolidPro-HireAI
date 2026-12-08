@@ -23,16 +23,24 @@ describe("app shell", () => {
     expect(screen.getByTestId("page-title")).toHaveTextContent("Job Openings");
   });
 
-  it("keeps collapsible groups, and the sidebar collapses to an icon rail that is remembered", async () => {
-    const { unmount } = wrap("/openings");
+  it("shows only main modules in the sidebar, with the module's pages as tabs on top", async () => {
+    wrap("/openings");
     const nav = screen.getByRole("navigation", { name: "Main" });
-    expect(within(nav).getByRole("button", { name: /Hiring/ })).toHaveAttribute("aria-expanded", "true");
-    expect(within(nav).getByText("Job Openings")).toBeInTheDocument();
+    expect(within(nav).getByRole("link", { name: /Hiring/ })).toHaveAttribute("aria-current", "page");
+    expect(within(nav).queryByText("Job Openings")).toBeNull();
+    const tabs = screen.getByRole("navigation", { name: "Hiring pages" });
+    expect(within(tabs).getByRole("link", { name: /Job Openings/ })).toHaveAttribute("aria-current", "page");
+    expect(within(tabs).getByRole("link", { name: /Applications/ })).toHaveAttribute("href", "/applications");
+    expect(within(tabs).queryByRole("link", { name: /Test Schedules/ })).toBeNull();
+  });
 
+  it("keeps a module's tabs for its sub-pages, and the sidebar collapses to an icon rail that is remembered", async () => {
+    const { unmount } = wrap("/analytics/compare");
+    expect(within(screen.getByRole("navigation", { name: "Tests & Interviews pages" })).getByRole("link", { name: /Results/ })).toHaveAttribute("aria-current", "page");
     await userEvent.click(screen.getByRole("button", { name: "Collapse sidebar" }));
     expect(localStorage.getItem("solid-hire-sidebar")).toBe("collapsed");
-    expect(within(screen.getByRole("navigation", { name: "Main" })).queryByText("Job Openings")).toBeNull();
-    expect(within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "Job Openings" })).toBeInTheDocument();
+    expect(within(screen.getByRole("navigation", { name: "Main" })).queryByText("Hiring")).toBeNull();
+    expect(within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "Hiring" })).toBeInTheDocument();
     unmount();
 
     wrap("/openings"); // a new visit starts collapsed
