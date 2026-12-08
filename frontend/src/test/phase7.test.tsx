@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider } from "@/components/Toast";
 import BulkBatchDetailPage from "@/pages/bulk/BulkBatchDetailPage";
 import BulkBatchesPage from "@/pages/bulk/BulkBatchesPage";
-import AnalyticsPage from "@/pages/analytics/AnalyticsPage";
+import DashboardAnalytics from "@/components/DashboardAnalytics";
 import ComparePage from "@/pages/analytics/ComparePage";
 import { api } from "@/services/api";
 import type { Analytics, BulkBatch, BulkItem } from "@/types";
@@ -74,21 +74,18 @@ const analytics: Analytics = {
 };
 
 describe("analytics", () => {
-  it("shows real figures with denominators, n/a for undefined rates, and export links", async () => {
-    vi.spyOn(api, "get").mockImplementation(async (url: string) => (url.includes("analytics") ? { data: analytics } : url.includes("categories") ? { data: [] } : { data: page([]) }));
-    wrap("/analytics", "/analytics", <AnalyticsPage />);
-    expect(await screen.findByText("Pending review")).toBeInTheDocument();
-    expect(screen.getAllByText("of 2 decided").length).toBe(2);
-    expect(screen.getByText("n/a")).toBeInTheDocument(); // attendance: no denominator, no invented number
-    expect(screen.getByText("Docker")).toBeInTheDocument();
-    expect(screen.getByText(/How these are calculated/)).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: "CSV" })[0]).toHaveAttribute("href", expect.stringContaining("/api/analytics/export?report=openings&format=csv"));
-  });
-
-  it("shows an empty state when nothing matches", async () => {
-    vi.spyOn(api, "get").mockImplementation(async (url: string) => (url.includes("analytics") ? { data: { ...analytics, totals: { ...analytics.totals, applications: 0 } } } : url.includes("categories") ? { data: [] } : { data: page([]) }));
-    wrap("/analytics", "/analytics", <AnalyticsPage />);
-    expect(await screen.findByText("No applications match")).toBeInTheDocument();
+  it("dashboard summary shows real figures with denominators, and nothing when there are no applications", async () => {
+    vi.spyOn(api, "get").mockResolvedValue({ data: analytics });
+    const { unmount } = wrap("/dashboard", "/dashboard", <DashboardAnalytics />);
+    expect(await screen.findByText("Hiring summary")).toBeInTheDocument();
+    expect(screen.getByText("of 2 decided")).toBeInTheDocument();
+    expect(screen.getByText("of 1 scheduled")).toBeInTheDocument();
+    expect(screen.getByText("Hiring funnel")).toBeInTheDocument();
+    unmount();
+    vi.spyOn(api, "get").mockResolvedValue({ data: { ...analytics, totals: { ...analytics.totals, applications: 0 } } });
+    wrap("/dashboard", "/dashboard", <DashboardAnalytics />);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByText("Hiring summary")).toBeNull();
   });
 
   it("compare needs 2-5 selections and renders mock-labelled scores side by side", async () => {

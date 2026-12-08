@@ -5,6 +5,7 @@ import { Bell, Briefcase, ExternalLink, CheckCircle2, ClipboardList, FileText, S
 import { useAuth } from "@/contexts/AuthContext";
 import { api, errorMessage } from "@/services/api";
 import { Alert, Badge, Button, Card, EmptyState, ErrorState, PageHeader, Spinner, TableWrap, td, th } from "@/components/ui";
+import DashboardAnalytics from "@/components/DashboardAnalytics";
 import { ApplicationStatusBadge } from "@/components/badges";
 import { formatDateTime, timeAgo } from "@/utils/format";
 import { PERMISSION_LABELS } from "@/utils/permissions";
@@ -120,6 +121,7 @@ function AdminDashboard({ d }: { d: DashboardSummary }) {
         <StatCard label="Applications" hint="All submitted" value={c.total_applications} icon={FileText} to="/applications" tone="slate" />
         <StatCard label="Awaiting review" hint="Not yet picked up" value={c.pending_application_reviews} icon={ClipboardList} to="/applications?status=submitted" tone="amber" />
       </div>
+      <div className="mt-6"><DashboardAnalytics /></div>
       <Card className="mt-6 p-5">
         <h2 className="text-lg font-bold text-slate-900">New registrations, last 30 days</h2>
         <div className="mt-4 h-64" role="img" aria-label="Bar chart of new applicant and employee registrations per day">
@@ -179,6 +181,7 @@ export default function DashboardPage() {
               <StatCard label="Shortlisted" hint="After evaluation" value={data.stats.shortlisted ?? 0} icon={CheckCircle2} to="/results" />
             </div>
           )}
+          {hasPermission("view_analytics") && <DashboardAnalytics />}
           {hasPermission("review_applications") && <RecentApplications staff />}
           <Card className="p-6">
             <h2 className="text-lg font-bold text-slate-900">Your access</h2>
