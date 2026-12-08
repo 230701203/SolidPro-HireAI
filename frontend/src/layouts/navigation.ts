@@ -21,7 +21,6 @@ import {
   UserCircle,
   UserCog,
   Users,
-  ContactRound,
   type LucideIcon,
 } from "lucide-react";
 import type { Role } from "@/types";
@@ -64,7 +63,6 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: "/calendar", label: "Calendar", icon: CalendarDays },
     { to: "/categories", label: "Job Categories", icon: FolderTree, group: "Hiring" },
     { to: "/openings", label: "Job Openings", icon: Briefcase, group: "Hiring" },
-    { to: "/applicants", label: "Applicants", icon: ContactRound, group: "Hiring" },
     { to: "/applications", label: "Applications", icon: FileText, group: "Hiring" },
     { to: "/referrals", label: "Referrals", icon: Share2, group: "Hiring" },
     { to: "/bulk", label: "Bulk Screening", icon: Upload, group: "Hiring" },
@@ -83,7 +81,6 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
     { to: "/calendar", label: "Calendar", icon: CalendarDays },
     { to: "/openings", label: "My Assigned Openings", icon: Briefcase, group: "Hiring" },
-    { to: "/applicants", label: "Applicants", icon: ContactRound, permission: "review_applications", group: "Hiring" },
     { to: "/applications", label: "Applications", icon: FileText, permission: "review_applications", group: "Hiring" },
     { to: "/referrals", label: "Referrals", icon: Share2, group: "Hiring" },
     { to: "/categories", label: "Job Categories", icon: FolderTree, permission: "manage_categories", group: "Hiring" },

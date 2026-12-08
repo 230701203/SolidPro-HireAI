@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import ApplicantsList from "./ApplicantsPage";
 import { useQuery } from "@tanstack/react-query";
 import { Search } from "lucide-react";
 import { api, errorMessage } from "@/services/api";
@@ -9,7 +10,24 @@ import { formatDate } from "@/utils/format";
 import { APPLICATION_STATUS_LABELS } from "@/utils/labels";
 import type { ApplicationListItem, ApplicationStatus, Page } from "@/types";
 
+/** Applications and applicants in one place: the list of applications, or the same data grouped by person. */
 export default function ApplicationsPage() {
+  const [params, setParams] = useSearchParams();
+  const view = params.get("view") === "applicants" ? "applicants" : "applications";
+  const tab = (v: "applications" | "applicants", label: string) => (
+    <button type="button" role="tab" aria-selected={view === v} onClick={() => setParams(v === "applicants" ? { view: "applicants" } : {})}
+      className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium ${view === v ? "border-brand-700 text-brand-700" : "border-transparent text-slate-600 hover:text-slate-900"}`}>{label}</button>
+  );
+  return (
+    <>
+      <PageHeader title="Applications" description={view === "applicants" ? "People who applied to openings you can access." : "Review applications for openings you can access."} />
+      <div role="tablist" aria-label="Applications view" className="mb-4 flex border-b border-slate-200">{tab("applications", "Applications")}{tab("applicants", "By applicant")}</div>
+      {view === "applicants" ? <ApplicantsList /> : <ApplicationsList />}
+    </>
+  );
+}
+
+function ApplicationsList() {
   const [params] = useSearchParams();
   const openingId = params.get("opening_id") || undefined;
   const [search, setSearch] = useState("");
@@ -23,7 +41,7 @@ export default function ApplicationsPage() {
   });
   return (
     <>
-      <PageHeader title="Applications" description={openingId ? "Filtered to one opening." : "Review applications for openings you can access."} actions={openingId && <Link to="/applications" className="text-sm text-brand-700 hover:underline">Clear opening filter</Link>} />
+      {openingId && <p className="mb-3 text-sm text-slate-600">Filtered to one opening. <Link to="/applications" className="text-brand-700 hover:underline">Clear opening filter</Link></p>}
       <Card>
         <div className="flex flex-wrap gap-3 border-b border-slate-200 p-4">
           <div className="relative min-w-56 flex-1">
