@@ -12,7 +12,7 @@ export default function ApplicantDetailPage() {
   if (error || !data) return <Card><ErrorState message={errorMessage(error)} onRetry={() => void refetch()} /></Card>;
   return (
     <>
-      <PageHeader title={data.full_name} description="Applicant profile (read-only)" actions={<Link to="/applicants" className="text-sm text-brand-700 hover:underline">← All applicants</Link>} />
+      <PageHeader title={data.full_name} description="Applicant profile (read-only)" actions={<Link to="/applications?view=applicants" className="text-sm text-brand-700 hover:underline">← All applicants</Link>} />
       <ProfileView p={data} />
     </>
   );

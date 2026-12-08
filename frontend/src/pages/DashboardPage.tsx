@@ -175,7 +175,7 @@ export default function DashboardPage() {
           {data.stats && (
             <div className={FIVE}>
               <StatCard label="Assigned openings" hint="Openings you can work on" value={data.stats.assigned_openings ?? 0} icon={Briefcase} to="/openings" tone="slate" />
-              <StatCard label="Applicants" hint="On your openings" value={data.stats.assigned_applicants ?? 0} icon={Users} to="/applicants" tone="slate" />
+              <StatCard label="Applicants" hint="On your openings" value={data.stats.assigned_applicants ?? 0} icon={Users} to="/applications?view=applicants" tone="slate" />
               <StatCard label="Pending reviews" hint="Waiting for you" value={data.stats.pending_reviews ?? 0} icon={ClipboardList} to="/applications" tone="amber" />
               <StatCard label="Approved" hint="Sent to assessment" value={data.stats.approved ?? 0} icon={CheckCircle2} />
               <StatCard label="Shortlisted" hint="After evaluation" value={data.stats.shortlisted ?? 0} icon={CheckCircle2} to="/results" />

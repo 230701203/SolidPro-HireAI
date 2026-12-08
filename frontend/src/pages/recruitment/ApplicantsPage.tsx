@@ -3,11 +3,12 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Search } from "lucide-react";
 import { api, errorMessage } from "@/services/api";
-import { Card, EmptyState, ErrorState, PageHeader, Pagination, Spinner, TableWrap, TextInput, td, th, useDebounced } from "@/components/ui";
+import { Card, EmptyState, ErrorState, Pagination, Spinner, TableWrap, TextInput, td, th, useDebounced } from "@/components/ui";
 import { formatDate } from "@/utils/format";
 import type { ApplicantListItem, Page } from "@/types";
 
-export default function ApplicantsPage() {
+/** The people behind the applications. Shown as the "By applicant" view of the Applications page. */
+export default function ApplicantsList() {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const debounced = useDebounced(search);
@@ -18,7 +19,6 @@ export default function ApplicantsPage() {
   });
   return (
     <>
-      <PageHeader title="Applicants" description="People who applied to openings you can access." />
       <Card>
         <div className="border-b border-slate-200 p-4">
           <div className="relative max-w-md">
