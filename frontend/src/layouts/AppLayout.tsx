@@ -5,7 +5,6 @@ import { useQuery } from "@tanstack/react-query";
 
 import {
   Bell,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -18,7 +17,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { api } from "@/services/api";
 import ThemeToggle from "@/components/ThemeToggle";
 import { clearReferral, readReferral } from "@/utils/referral";
-import { ACCOUNT_LINKS, GROUP_ICONS, NAV, type NavItem } from "./navigation";
+import { ACCOUNT_LINKS, GROUP_ICONS, NAV, itemMatches, type NavItem } from "./navigation";
 import { RoleBadge } from "@/components/ui";
 
 function Logo({ collapsed = false }: { collapsed?: boolean }) {
@@ -215,11 +214,6 @@ const linkClass = ({ isActive }: { isActive: boolean }) =>
     isActive ? "bg-white/15 text-white before:absolute before:-left-3 before:top-2 before:bottom-2 before:w-1 before:rounded-r-full before:bg-white" : "text-white/80 hover:bg-white/10 hover:text-white"
   }`;
 
-const subLinkClass = ({ isActive }: { isActive: boolean }) =>
-  `flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
-    isActive ? "bg-white/15 text-white" : "text-white/80 hover:bg-white/10 hover:text-white"
-  }`;
-
 const railClass = ({ isActive }: { isActive: boolean }) =>
   `relative flex size-11 items-center justify-center rounded-xl transition-colors ${
     isActive ? "bg-white/15 text-white" : "text-white/80 hover:bg-white/10 hover:text-white"
@@ -238,33 +232,33 @@ function toSections(items: NavItem[]): Section[] {
   return out;
 }
 
-function NavGroup({ section, pathname }: { section: Section; pathname: string }) {
+/** A main module in the sidebar: one link that opens the module's first page; the module's other pages are the tabs on top of the page. */
+function ModuleLink({ section, pathname, rail }: { section: Section; pathname: string; rail: boolean }) {
   const name = section.group as string;
   const Icon = GROUP_ICONS[name] ?? ChevronRight;
-  const hasActive = section.items.some((i) => pathname === i.to || pathname.startsWith(i.to + "/"));
-  const [open, setOpen] = useState(hasActive);
-  useEffect(() => { if (hasActive) setOpen(true); }, [hasActive]);
-  const id = `nav-group-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+  const active = section.items.some((i) => itemMatches(i, pathname));
+  const cls = rail ? railClass({ isActive: active }) : `${linkClass({ isActive: active })}`;
   return (
-    <div>
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={() => setOpen((o) => !o)}
-        className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors hover:bg-white/10 ${hasActive ? "text-white" : "text-white/90"}`}
-      >
-        <Icon className="size-[18px]" aria-hidden /> <span className="flex-1 text-left">{name}</span>
-        <ChevronDown className={`size-4 text-white/60 transition-transform ${open ? "" : "-rotate-90"}`} aria-hidden />
-      </button>
-      {open && (
-        <div id={id} className="ml-5 mt-0.5 space-y-0.5 border-l border-white/20 pl-2">
-          {section.items.map(({ to, label, icon: ItemIcon }) => (
-            <NavLink key={to + label} to={to} className={subLinkClass}><ItemIcon className="size-4" aria-hidden /> {label}</NavLink>
-          ))}
-        </div>
-      )}
-    </div>
+    <Link to={section.items[0].to} className={cls} aria-current={active ? "page" : undefined} title={rail ? name : undefined} aria-label={rail ? name : undefined}>
+      <Icon className={rail ? "size-5" : "size-[18px]"} aria-hidden />{!rail && <> {name}</>}
+    </Link>
+  );
+}
+
+/** The pages of the current module, laid out across the top. */
+function ModuleTabs({ sections, pathname }: { sections: Section[]; pathname: string }) {
+  const section = sections.find((s) => s.group && s.items.length > 1 && s.items.some((i) => itemMatches(i, pathname)));
+  if (!section) return null;
+  const best = section.items.filter((i) => itemMatches(i, pathname)).reduce((a, b) => (b.to.length > a.to.length ? b : a));
+  return (
+    <nav aria-label={`${section.group} pages`} className="mb-6 flex gap-1 overflow-x-auto border-b border-slate-200">
+      {section.items.map(({ to, label, icon: I }) => (
+        <Link key={to + label} to={to} aria-current={best.to === to ? "page" : undefined}
+          className={`-mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${best.to === to ? "border-brand-700 text-brand-700" : "border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900"}`}>
+          <I className="size-4" aria-hidden /> {label}
+        </Link>
+      ))}
+    </nav>
   );
 }
 
@@ -349,27 +343,17 @@ export default function AppLayout() {
 
   const renderNav = (rail: boolean) => (
     <nav className={`flex-1 overflow-y-auto py-4 ${rail ? "flex flex-col items-center gap-1 px-2" : "space-y-1 px-3"}`} aria-label="Main">
-      {rail
-        ? sections.map((s, idx) => (
-            <div key={(s.group ?? s.items[0].to) + idx} className={`flex w-full flex-col items-center gap-1 ${idx > 0 && s.group ? "mt-2 border-t border-white/15 pt-2" : ""}`}>
-              {s.items.map(({ to, label, icon: I }) => (
-                <NavLink key={to + label} to={to} className={railClass} title={label} aria-label={label}><I className="size-5" aria-hidden /></NavLink>
-              ))}
-            </div>
-          ))
-        : sections.map((s) =>
-            s.group ? (
-              <NavGroup key={s.group} section={s} pathname={location.pathname} />
-            ) : (
-              <NavLink key={s.items[0].to + s.items[0].label} to={s.items[0].to} className={linkClass}>
-                {(() => {
-                  const I = s.items[0].icon;
-                  return <I className="size-[18px]" aria-hidden />;
-                })()}{" "}
-                {s.items[0].label}
-              </NavLink>
-            ),
-          )}
+      {sections.map((s) =>
+        s.group ? (
+          <ModuleLink key={s.group} section={s} pathname={location.pathname} rail={rail} />
+        ) : rail ? (
+          <NavLink key={s.items[0].to} to={s.items[0].to} className={railClass} title={s.items[0].label} aria-label={s.items[0].label}>{(() => { const I = s.items[0].icon; return <I className="size-5" aria-hidden />; })()}</NavLink>
+        ) : (
+          <NavLink key={s.items[0].to} to={s.items[0].to} className={linkClass}>
+            {(() => { const I = s.items[0].icon; return <I className="size-[18px]" aria-hidden />; })()} {s.items[0].label}
+          </NavLink>
+        ),
+      )}
     </nav>
   );
 
@@ -442,6 +426,7 @@ export default function AppLayout() {
 
         <main className="relative flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
           <div className="mx-auto max-w-6xl">
+            <ModuleTabs sections={sections} pathname={location.pathname} />
             <Outlet />
           </div>
         </main>

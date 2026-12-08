@@ -32,6 +32,8 @@ export interface NavItem {
   permission?: string;
   /** Shown when the user holds at least one of these permissions. */
   anyPermission?: string[];
+  /** Other paths that belong to this item (for example a sub-page opened from it). */
+  also?: string[];
   /** Sidebar section this item sits under. Items without a group are shown on their own. */
   group?: string;
 }
@@ -68,7 +70,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: "/assessments", label: "Assessments", icon: ClipboardCheck, group: "Tests & Interviews" },
     { to: "/question-bank", label: "Question Bank", icon: Library, group: "Tests & Interviews" },
     { to: "/schedules", label: "Test Schedules", icon: CalendarClock, group: "Tests & Interviews" },
-    { to: "/results", label: "Results", icon: Award, group: "Tests & Interviews" },
+    { to: "/results", label: "Results", icon: Award, also: ["/analytics"], group: "Tests & Interviews" },
     { to: "/interviews", label: "Interviews", icon: Video, group: "Tests & Interviews" },
     { to: "/admin/users", label: "User Management", icon: Users, group: "Administration" },
     { to: "/admin/audit-logs", label: "Audit Logs", icon: ScrollText, group: "Administration" },
@@ -86,7 +88,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: "/assessments", label: "Assessments", icon: ClipboardCheck, anyPermission: ["generate_assessments", "approve_assessments"], group: "Tests & Interviews" },
     { to: "/question-bank", label: "Question Bank", icon: Library, anyPermission: ["manage_question_bank", "generate_assessments", "approve_assessments"], group: "Tests & Interviews" },
     { to: "/schedules", label: "Test Schedules", icon: CalendarClock, permission: "schedule_tests", group: "Tests & Interviews" },
-    { to: "/results", label: "Results", icon: Award, permission: "review_results", group: "Tests & Interviews" },
+    { to: "/results", label: "Results", icon: Award, permission: "review_results", also: ["/analytics"], group: "Tests & Interviews" },
     { to: "/interviews", label: "Interviews", icon: Video, group: "Tests & Interviews" },
   ],
   applicant: [
@@ -100,3 +102,8 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: "/my-interviews", label: "My Interviews", icon: Video, group: "My Assessments" },
   ],
 };
+
+/** Does this path belong to the nav item (its own page, a page under it, or one of its extra paths)? */
+export function itemMatches(item: NavItem, pathname: string): boolean {
+  return [item.to, ...(item.also ?? [])].some((p) => pathname === p || pathname.startsWith(p + "/"));
+}
