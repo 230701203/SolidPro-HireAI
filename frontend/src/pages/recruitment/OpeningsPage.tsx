@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useState, type ReactNode } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import CategoriesList from "./CategoriesPage";
 import { useQuery } from "@tanstack/react-query";
 import { Plus, Search, Share2 } from "lucide-react";
 import { api, errorMessage } from "@/services/api";
@@ -11,7 +12,21 @@ import { formatDate } from "@/utils/format";
 import { EMPLOYMENT_LABELS, WORK_MODE_LABELS } from "@/utils/labels";
 import type { Category, OpeningListItem, Page } from "@/types";
 
+/** Openings and their categories in one place: the opening list, or (with permission) the categories that group them. */
 export default function OpeningsPage() {
+  const { hasPermission } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const canCategories = hasPermission("manage_categories");
+  const view = canCategories && params.get("view") === "categories" ? "categories" : "openings";
+  const tab = (v: "openings" | "categories", label: string) => (
+    <button type="button" role="tab" aria-selected={view === v} onClick={() => setParams(v === "categories" ? { view: "categories" } : {})}
+      className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium ${view === v ? "border-brand-700 text-brand-700" : "border-transparent text-slate-600 hover:text-slate-900"}`}>{label}</button>
+  );
+  const tabs = canCategories ? <div role="tablist" aria-label="Openings view" className="mb-4 flex border-b border-slate-200">{tab("openings", "Openings")}{tab("categories", "Categories")}</div> : null;
+  return view === "categories" ? <CategoriesList tabs={tabs} /> : <OpeningsList tabs={tabs} />;
+}
+
+function OpeningsList({ tabs }: { tabs?: ReactNode }) {
   const { user, hasPermission } = useAuth();
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
@@ -36,6 +51,7 @@ export default function OpeningsPage() {
         description={isAdmin ? "Create, publish and manage every opening." : "Openings you were assigned to or created."}
         actions={hasPermission("manage_job_openings") && <Button onClick={() => navigate("/openings/new")}><Plus className="size-4" /> New opening</Button>}
       />
+      {tabs}
       <Card>
         <div className="flex flex-wrap gap-3 border-b border-slate-200 p-4">
           <div className="relative min-w-56 flex-1">
