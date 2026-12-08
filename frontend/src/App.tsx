@@ -45,7 +45,6 @@ const InterviewsPage = lazy(() => import("@/pages/interviews/InterviewsPage"));
 const InterviewDetailPage = lazy(() => import("@/pages/interviews/InterviewDetailPage"));
 const BulkBatchesPage = lazy(() => import("@/pages/bulk/BulkBatchesPage"));
 const BulkBatchDetailPage = lazy(() => import("@/pages/bulk/BulkBatchDetailPage"));
-const AnalyticsPage = lazy(() => import("@/pages/analytics/AnalyticsPage"));
 const ComparePage = lazy(() => import("@/pages/analytics/ComparePage"));
 const MyResultsPage = lazy(() => import("@/pages/results/MyResultsPage"));
 const MyInterviewsPage = lazy(() => import("@/pages/interviews/MyInterviewsPage"));
@@ -114,7 +113,6 @@ export default function App() {
                 <Route path="/bulk/:id" element={<BulkBatchDetailPage />} />
               </Route>
               <Route element={<ProtectedRoute permission="view_analytics" />}>
-                <Route path="/analytics" element={<AnalyticsPage />} />
                 <Route path="/analytics/compare" element={<ComparePage />} />
               </Route>
               <Route element={<ProtectedRoute permission="review_results" />}>
