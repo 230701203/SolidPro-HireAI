@@ -63,7 +63,7 @@ export default function OpeningDetailPage() {
     onError: (e) => toast.error(errorMessage(e)),
   });
 
-  if (isLoading) return <Spinner />;
+  if (isLoading) return <Spinner variant="page" />;
   if (error || !o) return <Card><ErrorState message={errorMessage(error)} onRetry={() => void refetch()} /></Card>;
 
   return (

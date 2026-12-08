@@ -112,7 +112,7 @@ export default function ScheduleDetailPage() {
     onError: (e) => setErr(errorMessage(e)),
   });
 
-  if (isLoading) return <Spinner />;
+  if (isLoading) return <Spinner variant="page" />;
   if (error || !s) return <Card><ErrorState message={errorMessage(error)} onRetry={() => void refetch()} /></Card>;
   const pending = s.reschedules.filter((r) => r.status === "pending");
   const clientEvents = s.events.filter((e) => e.client_reported);

@@ -29,7 +29,7 @@ export default function MyApplicationDetailPage() {
     onSuccess: (d) => { setMsg(""); done(d, "Response sent."); },
     onError: (e) => setErr(errorMessage(e)),
   });
-  if (isLoading) return <Spinner />;
+  if (isLoading) return <Spinner variant="page" />;
   if (error || !a) return <Card><ErrorState message={errorMessage(error)} onRetry={() => void refetch()} /></Card>;
   const final = ["approved", "rejected", "withdrawn"].includes(a.status);
   return (

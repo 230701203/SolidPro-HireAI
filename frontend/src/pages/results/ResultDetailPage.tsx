@@ -114,7 +114,7 @@ export default function ResultDetailPage() {
   });
   const addComment = useMutation({ mutationFn: () => api.post(`/evaluations/${evalId}/comments`, { body: comment }), onSuccess: () => { setComment(""); refresh(); }, onError: (er) => toast.error(errorMessage(er)) });
 
-  if (isLoading) return <Spinner />;
+  if (isLoading) return <Spinner variant="page" />;
   if (error || !e) return <Card><ErrorState message={errorMessage(error)} onRetry={() => void refetch()} /></Card>;
   const final = e.status === "final";
   const decide = (decision: string, ok: string) => act.mutate({ path: `/applications/${e.application_id}/decision`, body: { decision, reason: text || null }, ok });

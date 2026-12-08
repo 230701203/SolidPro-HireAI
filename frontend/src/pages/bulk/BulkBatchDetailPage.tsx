@@ -95,7 +95,7 @@ export default function BulkBatchDetailPage() {
     onError: (e) => toast.error(errorMessage(e)),
   });
 
-  if (batch.isLoading) return <Spinner />;
+  if (batch.isLoading) return <Spinner variant="page" />;
   if (batch.error || !batch.data) return <ErrorState message={errorMessage(batch.error)} onRetry={() => void batch.refetch()} />;
   const b = batch.data;
   const p = b.progress;

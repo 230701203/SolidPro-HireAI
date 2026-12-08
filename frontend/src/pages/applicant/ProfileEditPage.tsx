@@ -118,7 +118,7 @@ export default function ProfileEditPage() {
   const country = useWatch({ control, name: "country" }) ?? "";
   const kind = useWatch({ control, name: "twelfth_kind" });
 
-  if (isLoading) return <Spinner />;
+  if (isLoading) return <Spinner variant="page" />;
   if (error || !p) return <Card><ErrorState message={errorMessage(error)} onRetry={() => void refetch()} /></Card>;
 
   const onSubmit = async (v: Form): Promise<boolean> => {

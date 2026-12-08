@@ -52,7 +52,7 @@ export default function MyTestDetailPage() {
     onError: (e) => { setErr(errorMessage(e)); void refetch(); },
   });
 
-  if (isLoading) return <Spinner />;
+  if (isLoading) return <Spinner variant="page" />;
   if (error || !t) return <Card><ErrorState message={errorMessage(error)} onRetry={() => void refetch()} /></Card>;
   const resuming = t.status === "in_progress";
   const suggested = t.reschedules.filter((r) => r.status === "alternative_suggested");

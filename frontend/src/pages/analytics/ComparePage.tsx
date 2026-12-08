@@ -13,7 +13,7 @@ export default function ComparePage() {
     queryFn: async () => (await api.get<CompareRow[]>("/analytics/compare", { params: { application_ids: ids }, paramsSerializer: { indexes: null } })).data,
   });
   if (ids.length < 2 || ids.length > 5) return <><PageHeader title="Compare candidates" /><Alert kind="warning">Choose between 2 and 5 results on the <Link to="/results" className="underline">Results page</Link>, then press Compare.</Alert></>;
-  if (isLoading) return <Spinner />;
+  if (isLoading) return <Spinner variant="page" />;
   if (error || !data) return <ErrorState message={errorMessage(error)} onRetry={() => void refetch()} />;
   const sections = Array.from(new Set(data.flatMap((r) => r.sections.map((s) => s.section))));
   const row = (label: string, cell: (r: CompareRow) => React.ReactNode) => (

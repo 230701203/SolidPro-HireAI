@@ -331,7 +331,7 @@ export default function TestRunnerPage() {
     };
     return <div className="mx-auto max-w-lg p-6"><Alert kind={closed === "session_replaced" ? "warning" : "success"}>{text[closed] ?? text.submitted}</Alert><Button className="mt-4" onClick={() => navigate("/my-tests")}>Back to My tests</Button></div>;
   }
-  if (!data || !questions) return <Spinner />;
+  if (!data || !questions) return <Spinner variant="page" />;
   if (!session) return <div className="mx-auto max-w-lg p-6"><Alert kind="warning">This window does not hold the session for your test. Open it again from My tests and choose Resume.</Alert><Button className="mt-4" onClick={() => navigate("/my-tests")}>Go to My tests</Button></div>;
 
   const q = questions[index];
