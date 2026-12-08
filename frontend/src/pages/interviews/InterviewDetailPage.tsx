@@ -42,7 +42,7 @@ export default function InterviewDetailPage() {
   const complete = useMutation({ mutationFn: () => api.post(`/interviews/${id}/complete`), onSuccess: () => { refresh(); toast.success("Marked complete."); }, onError: (e) => setErr(errorMessage(e)) });
   const doCancel = useMutation({ mutationFn: () => api.post(`/interviews/${id}/cancel`, { reason }), onSuccess: () => { refresh(); setCancel(false); toast.success("Interview cancelled."); }, onError: (e) => setErr(errorMessage(e)) });
 
-  if (isLoading) return <Spinner />;
+  if (isLoading) return <Spinner variant="page" />;
   if (error || !iv) return <Card><ErrorState message={errorMessage(error)} onRetry={() => void refetch()} /></Card>;
   const set = (k: keyof InterviewFeedback, v: string) => setFb({ ...form, [k]: v });
   return (

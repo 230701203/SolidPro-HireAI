@@ -24,7 +24,7 @@ function Result({ r }: { r: MyResult }) {
 export default function MyResultsPage() {
   const { id } = useParams();
   const { data, isLoading, error, refetch } = useQuery({ queryKey: ["my-results"], queryFn: async () => (await api.get<MyResult[]>("/my-results")).data });
-  if (isLoading) return <Spinner />;
+  if (isLoading) return <Spinner variant="page" />;
   if (error || !data) return <Card><ErrorState message={errorMessage(error)} onRetry={() => void refetch()} /></Card>;
   const shown = id ? data.filter((r) => r.id === Number(id)) : data;
   return (

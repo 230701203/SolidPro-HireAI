@@ -57,7 +57,7 @@ export default function ApplicationReviewPage() {
     onSuccess: (d) => { qc.setQueryData(["application", id], d); void qc.invalidateQueries({ queryKey: ["applications"] }); },
     onError: (e) => toast.error(errorMessage(e)),
   });
-  if (isLoading) return <Spinner />;
+  if (isLoading) return <Spinner variant="page" />;
   if (error || !a) return <Card><ErrorState message={errorMessage(error)} onRetry={() => void refetch()} /></Card>;
   const final = ["approved", "rejected", "withdrawn"].includes(a.status);
   return (

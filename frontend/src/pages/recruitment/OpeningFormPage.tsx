@@ -104,7 +104,7 @@ export default function OpeningFormPage() {
   };
   saveRef.current = async () => { let ok = false; await handleSubmit(async (v) => { ok = await onSubmit(v, true); })(); return ok; };
 
-  if (editing && existing.isLoading) return <Spinner />;
+  if (editing && existing.isLoading) return <Spinner variant="page" />;
   if (editing && existing.error) return <Card><ErrorState message={errorMessage(existing.error)} /></Card>;
 
   return (

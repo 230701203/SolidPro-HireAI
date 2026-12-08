@@ -37,7 +37,7 @@ export default function JobDetailPage() {
   const [applying, setApplying] = useState(false);
   const job = useQuery({ queryKey: ["job", id], queryFn: async () => (await api.get<PublicJob>(`/jobs/${id}`)).data });
   const profile = useQuery({ queryKey: ["my-profile"], queryFn: async () => (await api.get<Profile>("/applicants/profile")).data });
-  if (job.isLoading || profile.isLoading) return <Spinner />;
+  if (job.isLoading || profile.isLoading) return <Spinner variant="page" />;
   if (job.error || !job.data) return <Card><ErrorState message={errorMessage(job.error)} onRetry={() => void job.refetch()} /></Card>;
   const j = job.data;
   const p = profile.data;

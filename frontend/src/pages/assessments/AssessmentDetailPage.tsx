@@ -156,7 +156,7 @@ export default function AssessmentDetailPage() {
     onError: (e) => { setDialog(null); toast.error(errorMessage(e)); },
   });
 
-  if (isLoading) return <Spinner />;
+  if (isLoading) return <Spinner variant="page" />;
   if (error || !d) return <Card><ErrorState message={errorMessage(error)} onRetry={() => void refetch()} /></Card>;
   const busy = act.isPending;
   const latest = d.versions[0];

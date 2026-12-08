@@ -156,10 +156,43 @@ export function PageHeader({ title, description, actions }: { title: string; des
   );
 }
 
-export function Spinner({ label = "Loading…" }: { label?: string }) {
+const bar = "rounded bg-slate-200/80 motion-safe:animate-pulse";
+
+/**
+ * Placeholder shown while data loads. Without a label it is a grey skeleton that holds the space the content will take
+ * ("list": table rows inside a card, "page": a heading plus a card), so the page does not jump when data arrives.
+ * With a label (a short wait the person should read, like "Verifying…") it is the classic spinner.
+ */
+export function Spinner({ label, variant = "list" }: { label?: string; variant?: "list" | "page" }) {
+  if (label) {
+    return (
+      <div role="status" className="flex items-center justify-center gap-2 py-16 text-sm text-slate-500">
+        <Loader2 className="size-5 animate-spin" aria-hidden /> {label}
+      </div>
+    );
+  }
+  const rows = (
+    <div className="space-y-4 p-4" aria-hidden>
+      {[0, 1, 2, 3, 4].map((i) => (
+        <div key={i} className="flex items-center gap-4">
+          <div className={`${bar} h-4 w-1/3`} />
+          <div className={`${bar} h-4 w-1/5`} />
+          <div className={`${bar} hidden h-4 w-1/6 sm:block`} />
+          <div className={`${bar} ml-auto h-6 w-16 rounded-full`} />
+        </div>
+      ))}
+    </div>
+  );
   return (
-    <div role="status" className="flex items-center justify-center gap-2 py-16 text-sm text-slate-500">
-      <Loader2 className="size-5 animate-spin" aria-hidden /> {label}
+    <div role="status" aria-busy="true">
+      <span className="sr-only">Loading…</span>
+      {variant === "page" ? (
+        <div aria-hidden>
+          <div className={`${bar} mb-2 h-8 w-64`} />
+          <div className={`${bar} mb-6 h-4 w-96 max-w-full`} />
+          <div className="rounded-2xl border border-slate-200 bg-white">{rows}</div>
+        </div>
+      ) : rows}
     </div>
   );
 }

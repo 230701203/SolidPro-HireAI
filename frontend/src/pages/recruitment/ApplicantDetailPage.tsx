@@ -8,7 +8,7 @@ import type { Profile } from "@/types";
 export default function ApplicantDetailPage() {
   const { id } = useParams();
   const { data, isLoading, error, refetch } = useQuery({ queryKey: ["applicant", id], queryFn: async () => (await api.get<Profile>(`/applicants/${id}`)).data });
-  if (isLoading) return <Spinner />;
+  if (isLoading) return <Spinner variant="page" />;
   if (error || !data) return <Card><ErrorState message={errorMessage(error)} onRetry={() => void refetch()} /></Card>;
   return (
     <>
