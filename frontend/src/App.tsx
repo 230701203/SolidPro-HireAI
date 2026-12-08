@@ -21,7 +21,6 @@ const UsersPage = lazy(() => import("@/pages/admin/UsersPage"));
 const AuditLogsPage = lazy(() => import("@/pages/admin/AuditLogsPage"));
 const EmailLogsPage = lazy(() => import("@/pages/admin/EmailLogsPage"));
 const SettingsPage = lazy(() => import("@/pages/admin/SettingsPage"));
-const CategoriesPage = lazy(() => import("@/pages/recruitment/CategoriesPage"));
 const OpeningsPage = lazy(() => import("@/pages/recruitment/OpeningsPage"));
 const OpeningFormPage = lazy(() => import("@/pages/recruitment/OpeningFormPage"));
 const OpeningDetailPage = lazy(() => import("@/pages/recruitment/OpeningDetailPage"));
@@ -103,7 +102,7 @@ export default function App() {
               <Route path="/openings" element={<OpeningsPage />} />
               <Route path="/openings/:id" element={<OpeningDetailPage />} />
               <Route path="/referrals" element={<ReferralsPage />} />
-              <Route path="/categories" element={<CategoriesPage />} />
+              <Route path="/categories" element={<Navigate to="/openings?view=categories" replace />} />
               <Route path="/assessments" element={<AssessmentsPage />} />
               <Route path="/assessments/:id" element={<AssessmentDetailPage />} />
               <Route path="/question-bank" element={<QuestionBankPage />} />

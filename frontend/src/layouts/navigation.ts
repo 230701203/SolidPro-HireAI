@@ -10,7 +10,6 @@ import {
   PenLine,
   Library,
   FileText,
-  FolderTree,
   LayoutDashboard,
   Mail,
   ScrollText,
@@ -62,7 +61,6 @@ export const NAV: Record<Role, NavItem[]> = {
   admin: [
     { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
     { to: "/calendar", label: "Calendar", icon: CalendarDays },
-    { to: "/categories", label: "Job Categories", icon: FolderTree, group: "Hiring" },
     { to: "/openings", label: "Job Openings", icon: Briefcase, group: "Hiring" },
     { to: "/applications", label: "Applications", icon: FileText, group: "Hiring" },
     { to: "/referrals", label: "Referrals", icon: Share2, group: "Hiring" },
@@ -83,7 +81,6 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: "/openings", label: "My Assigned Openings", icon: Briefcase, group: "Hiring" },
     { to: "/applications", label: "Applications", icon: FileText, permission: "review_applications", group: "Hiring" },
     { to: "/referrals", label: "Referrals", icon: Share2, group: "Hiring" },
-    { to: "/categories", label: "Job Categories", icon: FolderTree, permission: "manage_categories", group: "Hiring" },
     { to: "/bulk", label: "Bulk Screening", icon: Upload, permission: "bulk_upload_resumes", group: "Hiring" },
     { to: "/assessments", label: "Assessments", icon: ClipboardCheck, anyPermission: ["generate_assessments", "approve_assessments"], group: "Tests & Interviews" },
     { to: "/question-bank", label: "Question Bank", icon: Library, anyPermission: ["manage_question_bank", "generate_assessments", "approve_assessments"], group: "Tests & Interviews" },

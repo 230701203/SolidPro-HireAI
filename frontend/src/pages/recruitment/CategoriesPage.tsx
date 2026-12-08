@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { api, errorMessage, fieldErrors } from "@/services/api";
@@ -60,7 +60,8 @@ function CategoryDialog({ editing, onClose }: { editing: NonNullable<Editing>; o
   );
 }
 
-export default function CategoriesPage() {
+/** The category list, shown as the Categories view of the Job openings page. `tabs` is rendered right under the page header. */
+export default function CategoriesList({ tabs }: { tabs?: ReactNode }) {
   const { hasPermission } = useAuth();
   const canManage = hasPermission("manage_categories");
   const qc = useQueryClient();
@@ -85,6 +86,7 @@ export default function CategoriesPage() {
         description="Recruitment categories group job openings (they are not account types)."
         actions={canManage && <Button onClick={() => setEditing({ mode: "create" })}><Plus className="size-4" /> Add category</Button>}
       />
+      {tabs}
       <Card>
         {isLoading ? <Spinner /> : error || !data ? <ErrorState message={errorMessage(error)} onRetry={() => void refetch()} /> : data.length === 0 ? (
           <EmptyState title="No categories yet" />
