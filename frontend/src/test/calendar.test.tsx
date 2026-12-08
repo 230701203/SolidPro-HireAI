@@ -4,9 +4,10 @@ import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CalendarPage from "@/pages/CalendarPage";
+import { ToastProvider } from "@/components/Toast";
 import { api } from "@/services/api";
 import { dayKey, eventDays, monthGrid, whenLabel } from "@/utils/calendar";
-import type { CalendarEvent } from "@/types";
+import type { CalendarEvent, CalendarNote } from "@/types";
 
 let role = "admin";
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: 1, role } }) }));
@@ -55,9 +56,12 @@ describe("calendar page", () => {
     ev({ id: "interview-2", kind: "interview", title: "Interview: Jane Doe", subtitle: "Python Developer", start: local(2026, 12, 9, 11), end: local(2026, 12, 9, 11, 45), status: "scheduled", link: "/interviews/2" }),
     ev({ id: "deadline-3", kind: "deadline", title: "Applications close: Python Developer", subtitle: "Chennai", start: "2026-12-2", end: "2026-12-2", all_day: true, status: "published", link: "/openings/3" }),
   ];
+  let notes: CalendarNote[] = [];
+  const mount = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ToastProvider><MemoryRouter><CalendarPage /></MemoryRouter></ToastProvider></QueryClientProvider>);
   const wrap = () => {
-    vi.spyOn(api, "get").mockResolvedValue({ data: events });
-    return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><CalendarPage /></MemoryRouter></QueryClientProvider>);
+    notes = [];
+    vi.spyOn(api, "get").mockImplementation(async (url: string) => ({ data: url.includes("/notes") ? notes : events }));
+    return mount();
   };
 
   it("shows today's events in the day panel with links", async () => {
@@ -82,11 +86,11 @@ describe("calendar page", () => {
 
   it("moves between months and refetches for the new range", async () => {
     const get = vi.spyOn(api, "get").mockResolvedValue({ data: [] });
-    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><CalendarPage /></MemoryRouter></QueryClientProvider>);
+    mount();
     await screen.findByText("December 2026");
     await userEvent.click(screen.getByRole("button", { name: "Next month" }));
     expect(await screen.findByText("January 2027")).toBeInTheDocument();
-    expect(get).toHaveBeenCalledTimes(2);
+    expect(get).toHaveBeenCalledTimes(4); // events + notes, for each month
     await userEvent.click(screen.getByRole("button", { name: "Today" }));
     expect(await screen.findByText("December 2026")).toBeInTheDocument();
   });
@@ -97,5 +101,26 @@ describe("calendar page", () => {
     await screen.findByText("Test: Jane Doe");
     expect(screen.queryByRole("checkbox", { name: /deadlines/i })).toBeNull();
     expect(screen.getByRole("checkbox", { name: /Online tests/ })).toBeInTheDocument();
+  });
+
+  it("writes a note on the selected day, shows it, and deletes it", async () => {
+    wrap();
+    const post = vi.spyOn(api, "post").mockImplementation(async (_u: string, body: unknown) => {
+      const b = body as { note_date: string; body: string };
+      notes = [{ id: 7, note_date: b.note_date, body: b.body, created_at: "2026-12-02T10:00:00Z" }];
+      return { data: notes[0] };
+    });
+    const del = vi.spyOn(api, "delete").mockImplementation(async () => { notes = []; return { data: null }; });
+    await screen.findByText("Test: Jane Doe");
+    const box = screen.getByRole("textbox", { name: "Write a note for this day" });
+    expect(screen.getByRole("button", { name: "Add note" })).toBeDisabled();
+    await userEvent.type(box, "Follow up with Jane");
+    await userEvent.click(screen.getByRole("button", { name: "Add note" }));
+    expect(post).toHaveBeenCalledWith("/calendar/notes", { note_date: "2026-12-02", body: "Follow up with Jane" });
+    expect(await screen.findByText("Follow up with Jane")).toBeInTheDocument();
+    expect(screen.getByLabelText("Has a note")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Delete note" }));
+    expect(del).toHaveBeenCalledWith("/calendar/notes/7");
+    await vi.waitFor(() => expect(screen.queryByText("Follow up with Jane")).toBeNull());
   });
 });
