@@ -251,10 +251,10 @@ function ModuleTabs({ sections, pathname }: { sections: Section[]; pathname: str
   if (!section) return null;
   const best = section.items.filter((i) => itemMatches(i, pathname)).reduce((a, b) => (b.to.length > a.to.length ? b : a));
   return (
-    <nav aria-label={`${section.group} pages`} className="mb-6 flex gap-1 overflow-x-auto border-b border-slate-200">
+    <nav aria-label={`${section.group} pages`} className="mb-6 flex flex-wrap gap-x-1 border-b border-slate-200">
       {section.items.map(({ to, label, icon: I }) => (
         <Link key={to + label} to={to} aria-current={best.to === to ? "page" : undefined}
-          className={`-mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${best.to === to ? "border-brand-700 text-brand-700" : "border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900"}`}>
+          className={`-mb-px inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${best.to === to ? "border-brand-700 text-brand-700" : "border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900"}`}>
           <I className="size-4" aria-hidden /> {label}
         </Link>
       ))}
