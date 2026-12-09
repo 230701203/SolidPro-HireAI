@@ -8,6 +8,7 @@ import CameraPreview from "@/components/CameraPreview";
 import TestInstructions from "@/components/TestInstructions";
 import { stopCamera, useCamera } from "@/proctoring/camera";
 import { FACE_WARNINGS, type FaceEventKind, type FaceState } from "@/proctoring/faceMonitor";
+import { micProblem, recorderType, speak } from "@/utils/speech";
 import { sessionKey } from "./MyTestDetailPage";
 import type { TakeAttempt, TakeQuestion } from "@/types";
 
@@ -29,29 +30,6 @@ type ClientEventKind = "tab_hidden" | "tab_visible" | "copy" | "paste" | "offlin
 function fmt(ms: number) {
   const s = Math.max(0, Math.ceil(ms / 1000));
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
-}
-
-function speak(text: string) {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return false;
-  window.speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.rate = 0.9;
-  window.speechSynthesis.speak(u);
-  return true;
-}
-
-/** A recorder format this browser can really produce (Safari makes mp4, Firefox ogg, Chrome webm); the server accepts all three. */
-function recorderType(): string | undefined {
-  const want = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
-  return typeof MediaRecorder.isTypeSupported === "function" ? want.find((t) => MediaRecorder.isTypeSupported(t)) : undefined;
-}
-
-/** Plain-language reason a microphone could not be opened, with what to do about it. */
-function micProblem(e: unknown): string {
-  const name = (e as { name?: string })?.name;
-  if (name === "NotFoundError" || name === "OverconstrainedError") return "No microphone was found. Plug one in (or turn it on in your system settings), then try again.";
-  if (name === "NotReadableError" || name === "AbortError") return "Your microphone could not be started. It may be in use by another app (a call or recorder). Close it and try again.";
-  return "Microphone access was blocked. Click the lock icon in your browser's address bar, allow the microphone, then try again.";
 }
 
 function SpeakingQuestion({ q, attemptId, headers, seconds, onChange, report, onClosed }: {

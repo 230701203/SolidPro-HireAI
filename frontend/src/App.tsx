@@ -32,6 +32,7 @@ const AssessmentDetailPage = lazy(() => import("@/pages/assessments/AssessmentDe
 const QuestionBankPage = lazy(() => import("@/pages/assessments/QuestionBankPage"));
 const SchedulesPage = lazy(() => import("@/pages/scheduling/SchedulesPage"));
 const ScheduleDetailPage = lazy(() => import("@/pages/scheduling/ScheduleDetailPage"));
+const MockTestPage = lazy(() => import("@/pages/tests/MockTestPage"));
 const SystemCheckPage = lazy(() => import("@/pages/tests/SystemCheckPage"));
 const MyTestsPage = lazy(() => import("@/pages/tests/MyTestsPage"));
 const MyTestDetailPage = lazy(() => import("@/pages/tests/MyTestDetailPage"));
@@ -141,6 +142,7 @@ export default function App() {
               <Route path="/my-interviews" element={<MyInterviewsPage />} />
               <Route path="/my-tests" element={<MyTestsPage />} />
               <Route path="/system-check" element={<SystemCheckPage />} />
+              <Route path="/mock-test" element={<MockTestPage />} />
               <Route path="/my-tests/:id" element={<MyTestDetailPage />} />
             </Route>
           </Route>

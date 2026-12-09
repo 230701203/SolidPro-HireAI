@@ -622,3 +622,7 @@ export interface ReferralPublic {
   opening: { id: number; title: string; category_name: string; description: string; location: string | null; employment_type: string; work_mode: string; deadline: string | null } | null;
   opening_closed: boolean;
 }
+
+export interface MockQuestion { id: string; section: "mcq" | "aptitude"; text: string; options: string[] }
+export interface MockTest { questions: MockQuestion[]; sentences: string[]; record_seconds: number }
+export interface MockScore { score: number; total: number; sections: Record<string, { score: number; total: number }> }

@@ -57,12 +57,13 @@ One calendar of everything that matters to you: online test windows, interviews,
 * Autosave, an offline banner with retry, mark for review, a question navigator, a submit confirmation and auto-submit at zero. One browser owns an attempt at a time.
 * **Repeat the Sentence**: the sentence is played a limited number of times, then the applicant records it (microphone permission, countdown, upload retry).
 * **Camera check (on the device only).** While the camera is on, the preview draws a **box around the detected face** and shows a warning if the **camera looks covered or blocked** (a dark or flat picture), **no face** is visible, or **more than one face** is visible. A problem must last about 3 seconds before it shows. The detection runs in the browser; **no image or video is stored or sent**, only the event name. The **System check** page lets applicants test camera, microphone and browser before the test.
+* **Mock test (applicants, practice only).** A short sample of all three sections: a few multiple-choice and aptitude questions (drawn from the question bank, answers never sent to the browser) and two Repeat the Sentence items with a real microphone recording you can replay. At the end it shows **a score only**, with no correct answers; speaking is not scored. Nothing is saved or visible to staff, recordings stay on the device, and it can be repeated with a fresh set. An optional camera check shows the face box and warnings.
 * **Monitoring is for review, never a verdict.** Tab switches, copy/paste, going offline, fullscreen exits, camera and microphone problems, face events and covered-camera events are counted and shown to reviewers as a summary, and flagged when a count passes a threshold (settings below). A flag never fails, rejects or changes the score of an applicant.
 
 ### Applicant pages
 * **Profile**: personal details, education (degree, 10th, and 12th or diploma are mandatory), experience, projects and skills, with a completion percentage. Phone numbers, dates, grades and links are validated.
 * **Browse Jobs / My Applications**: apply (needs a complete profile and a resume), track each application with a timeline, reply to information requests, withdraw.
-* **My Assessments**: My Tests, System Check, My Results (only released ones) and My Interviews.
+* **My Assessments**: My Tests, System Check, Mock Test, My Results (only released ones) and My Interviews.
 
 ### Administration (admin)
 * **User Management**: approve or reject employees (with reason) and assign permissions, suspend, reactivate, unlock, reset passwords. Sessions of suspended accounts end immediately.
