@@ -26,6 +26,7 @@ from app.models import (
     AttemptAnswer,
     AttemptRecording,
     AttemptStatus,
+    Role,
     ScheduleEvent,
     ScheduleStatus,
     TestAttempt,
@@ -44,7 +45,7 @@ from app.schemas.scheduling import (
     TakeQuestion,
     TakeSection,
 )
-from app.services import application_service, audit_service, evaluation_service, notification_service, scheduling_service as sched, storage_service
+from app.services import access, application_service, audit_service, evaluation_service, notification_service, scheduling_service as sched, storage_service
 
 MCQ_KINDS = ("mcq", "aptitude")
 MAX_EVENTS_PER_ATTEMPT = 500
@@ -384,7 +385,13 @@ def recording_file(db: Session, user: User, recording_id: int, request: Request)
     att = db.get(TestAttempt, rec.attempt_id)
     assert att is not None
     sch = sched.get_schedule(db, att.schedule_id)
-    sched.require_staff(db, user, sch)
+    # Whoever scores the answers must be able to hear them: a results reviewer needs this as much as someone who schedules tests.
+    if user.role not in (Role.ADMIN, Role.EMPLOYEE):
+        raise AppError(404, "not_found", "Not found.")
+    application = application_service.get_application(db, sch.application_id)
+    access.require_opening_access(db, user, application.opening_id)
+    if not (access.has_permission(db, user, "schedule_tests") or access.has_permission(db, user, "review_results")):
+        raise AppError(403, "forbidden", "You do not have permission to perform this action.")
     audit_service.log_action(db, "recording.accessed", actor=user, entity_type="attempt_recording", entity_id=rec.id, request=request)
     db.commit()
     try:

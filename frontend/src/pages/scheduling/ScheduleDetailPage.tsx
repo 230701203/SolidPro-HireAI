@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import RecordingPlayer from "@/components/RecordingPlayer";
 import { api, errorMessage } from "@/services/api";
 import { Alert, Badge, Button, Card, ErrorState, Field, Modal, PageHeader, Spinner, Textarea, TextInput } from "@/components/ui";
 import { ScheduleStatusBadge, localToIso } from "@/components/ScheduleBadge";
@@ -184,7 +185,7 @@ export default function ScheduleDetailPage() {
                 {recs.map((r) => (
                   <li key={r.id} className="flex flex-wrap items-center gap-3 text-sm">
                     <span className="w-44 text-slate-600">Sentence {r.question_id} · take {r.attempt_no}</span>
-                    <audio controls preload="none" src={`/api/recordings/${r.id}/file`} aria-label={`Recording for question ${r.question_id}, take ${r.attempt_no}`} />
+                    <RecordingPlayer id={r.id} label={`Recording for question ${r.question_id}, take ${r.attempt_no}`} />
                   </li>
                 ))}
               </ul>
