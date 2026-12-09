@@ -71,7 +71,7 @@ One calendar of everything that matters to you: online test windows, interviews,
 * **System Settings**: company email domains and other settings.
 
 ### Everywhere
-Notifications (bell icon) · light/dark theme · collapsible sidebar · role-based menus and route guards · **Back** button on pages · loading skeletons · red-bordered fields with messages on forms.
+Notifications (bell icon) · **live updates**: the server pushes new notifications (server-sent events, `GET /api/notifications/stream`), so open pages show a toast and refresh their data by themselves, and pages also refresh when you return to the tab (behind a proxy the stream path must not be buffered; `frontend/nginx.conf` already does this) · light/dark theme · collapsible sidebar · role-based menus and route guards · **Back** button on pages · loading skeletons · red-bordered fields with messages on forms.
 
 ---
 
