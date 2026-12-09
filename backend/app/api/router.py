@@ -14,6 +14,7 @@ from app.api.routes import (
     dashboard,
     employees,
     jobs,
+    mock_test,
     notifications,
     openings,
     question_bank,
@@ -52,4 +53,5 @@ api_router.include_router(bulk.router)
 api_router.include_router(bulk.item_router)
 api_router.include_router(analytics.router)
 api_router.include_router(calendar.router)
+api_router.include_router(mock_test.router)
 api_router.include_router(referrals.router)
