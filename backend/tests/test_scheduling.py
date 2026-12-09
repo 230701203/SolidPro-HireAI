@@ -403,6 +403,24 @@ def test_staff_playback_is_scoped_and_audited_and_applicants_cannot_use_it(admin
         assert db.scalars(select(AuditLog).where(AuditLog.action == "recording.accessed")).all()
 
 
+def test_a_results_reviewer_can_play_recordings_without_the_schedule_permission(admin):
+    o, ap, a = approved_app(admin)
+    publish(admin, a)
+    s = make_schedule(admin, a)
+    att = accepted_start(ap, s)
+    rs = qs(att, "repeat_sentence")[0]
+    ap.post(f"/api/attempts/{att['id']}/questions/{rs['id']}/play", headers=sess(att))
+    rid = ap.post(f"/api/attempts/{att['id']}/questions/{rs['id']}/recording", headers=sess(att), files={"file": ("r.webm", AUDIO, "audio/webm")}).json()["id"]
+    reviewer = recruiter(admin, "rr@solidpro-test.com", perms=("review_results",))
+    assert reviewer.get(f"/api/recordings/{rid}/file").status_code == 404  # not assigned to the opening
+    admin.patch(f"/api/job-openings/{o['id']}", json={"assigned_employee_ids": [user_id(reviewer)]})
+    r = reviewer.get(f"/api/recordings/{rid}/file")
+    assert r.status_code == 200 and r.content == AUDIO
+    nobody = recruiter(admin, "nb@solidpro-test.com", perms=("review_applications",))
+    admin.patch(f"/api/job-openings/{o['id']}", json={"assigned_employee_ids": [user_id(reviewer), user_id(nobody)]})
+    assert nobody.get(f"/api/recordings/{rid}/file").status_code == 403  # assigned, but neither permission
+
+
 # ------------------------------------------------------------------ monitoring events never punish
 
 def test_client_events_are_recorded_for_context_and_change_nothing(case):

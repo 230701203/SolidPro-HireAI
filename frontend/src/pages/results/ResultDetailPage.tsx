@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import RecordingPlayer from "@/components/RecordingPlayer";
 import { api, errorMessage } from "@/services/api";
 import { Alert, Badge, Button, Card, ErrorState, Field, Modal, PageHeader, Spinner, Textarea, TextInput } from "@/components/ui";
 import { ApplicationStatusBadge } from "@/components/badges";
@@ -77,7 +78,7 @@ function ItemCard({ item, canEdit, evalId, onOverride }: { item: EvalItem; canEd
           {item.recordings.map((r) => (
             <div key={r.id} className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
               <span>Take {r.attempt_no}{r.is_final ? " (scored)" : ""}</span>
-              <audio controls preload="none" src={`/api/recordings/${r.id}/file`} aria-label={`Recording for question ${item.position}, take ${r.attempt_no}`} />
+              <RecordingPlayer id={r.id} label={`Recording for question ${item.position}, take ${r.attempt_no}`} />
             </div>
           ))}
           {item.recordings.length > 0 && <p className="text-xs text-slate-500">Judge the content repeated, never the accent. Each playback is logged.</p>}
