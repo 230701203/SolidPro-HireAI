@@ -180,7 +180,7 @@ job_applications 1─* interviews 1─1 interview_feedback (internal)
 
 Added by Alembic migrations phase by phase (names follow the specification):
 
-* **Phase 7** — bulk upload jobs, analytics views, configurable email templates.
+* **Phase 7** — bulk upload jobs, analytics views (built, see section 7). Configurable email templates are not built.
 
 Key invariants to carry forward: candidate profile ≠ application; one application per (candidate, opening); resume versions preserved; approved assessments are immutable snapshots; no schedule without an approved version.
 
@@ -199,3 +199,14 @@ Key invariants to carry forward: candidate profile ≠ application; one applicat
 * **Access:** `bulk_upload_resumes` plus assignment to the opening; analytics need `view_analytics` and are restricted to `access.staff_scope`. Comparison also needs `review_applications` because it shows names.
 * **Analytics:** `analytics_service.recruitment` computes everything on demand from real rows; rate denominators are returned with the numbers and definitions in `notes`. Exports go through `export_service`, which prefixes cells beginning with `= + - @` to stop spreadsheet formula injection.
 * **Deployment:** `backend/Dockerfile`, `frontend/Dockerfile` + `nginx.conf`, `docker-compose.prod.yml`, `docs/DEPLOYMENT.md`.
+
+## 8. After Phase 7 (migrations 0008 to 0011)
+
+* **0008:** assessment-generated questions can be saved into the question bank (`question_banks.kind`, `questions.skill`, `questions.assessment_id`, `questions.assessment_question_id`).
+* **0009 `referrals`:** staff invite people to open positions by link or email; the invitee claims the invitation after signing in; a referral can be revoked.
+* **0010 test redo:** `assessment_schedules.redo_of_id` and `redo_reason` mark a schedule as a redo of an earlier finished or missed one.
+* **0011 `calendar_notes`:** `id, user_id (cascade), note_date, body, created_at`, indexed by `(user_id, note_date)`. Notes are private: the API only ever lists or deletes the signed-in user's own (another person's id answers 404). At most 30 notes of 1000 characters per day.
+* **Question selection for assessments:** manual (search the bank and pick), AI, or hybrid (the picked questions first; AI generates only the remaining places). Aptitude questions still come only from the bank.
+* **Camera check:** runs entirely in the browser (`frontend/src/proctoring/faceMonitor.ts`, `frameCheck.ts`). The tiny face detector model is served from `frontend/public/models/`. A covered or blocked camera (dark or flat frame), no face and several faces are reported as `client_camera_covered`, `client_no_face` and `client_multiple_faces` events on the schedule. They are counted in `monitoring_summary()` and flagged by the `MONITORING_*_FLAG` settings. No image or video is stored or uploaded, and a flag never changes an attempt or a score.
+* **Frontend shell:** the sidebar lists main modules; each module's pages are tabs across the top (`frontend/src/layouts/navigation.ts` defines the groups). Applicants and Applications, Job Categories and Job Openings, and Employee and User management are each one page with tabs.
+* **Dashboard analytics:** the former Analytics page is now the Hiring summary on the dashboard (`GET /api/analytics/recruitment`, unchanged); Compare stays under Results.
