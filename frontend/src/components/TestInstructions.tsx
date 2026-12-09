@@ -4,7 +4,7 @@ import { ShieldCheck } from "lucide-react";
 export function instructionItems(o: { questions: number; minutes: number }): string[] {
   return [
     `The test has ${o.questions} question${o.questions === 1 ? "" : "s"} and lasts ${o.minutes} minutes. The timer starts when you press Start and cannot be paused.`,
-    "Your camera must stay on for the whole test. A small preview of it is shown at the top of the screen. The video stays in your browser: it is not recorded or uploaded.",
+    "Your camera must stay on for the whole test, and the test will not start until your face is clearly visible (not covered, and only you in view). A small preview of it is shown at the top of the screen. The video stays in your browser: it is not recorded or uploaded.",
     "If your camera turns off, the questions are hidden until you turn it back on. The timer keeps running.",
     "Tab switching is monitored. Every time you leave the test tab it is counted at the top of the screen and shown to the reviewers. It does not fail your test automatically, so please stay on this page.",
     "Copy, cut, paste and the right-click menu are turned off during the test.",

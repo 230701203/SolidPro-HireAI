@@ -9,6 +9,7 @@ import MyTestDetailPage from "@/pages/tests/MyTestDetailPage";
 import TestRunnerPage from "@/pages/tests/TestRunnerPage";
 import { api } from "@/services/api";
 import { stopCamera } from "@/proctoring/camera";
+import { setFaceMonitorFactory, type FaceHandlers } from "@/proctoring/faceMonitor";
 import type { Invitation, TakeAttempt } from "@/types";
 
 const inv = (over: Partial<Invitation> = {}): Invitation => ({
@@ -52,6 +53,24 @@ describe("My test page", () => {
     expect(start).toBeEnabled();
     await userEvent.click(start);
     expect(post).toHaveBeenCalledWith("/test-invitations/5/start", { consent: true, camera_ready: true });
+  });
+  it("does not let the applicant start while no face is detected, and unlocks once a face is in view", async () => {
+    let h!: FaceHandlers;
+    setFaceMonitorFactory(() => ({ start: (_v, handlers) => { h = handlers; }, stop() {} }));
+    vi.spyOn(api, "get").mockResolvedValue({ data: inv() });
+    wrap("/my-tests/5", "/my-tests/:id", <MyTestDetailPage />);
+    await userEvent.click(await screen.findByRole("checkbox"));
+    await userEvent.click(screen.getByRole("button", { name: /Turn on camera/ }));
+    await waitFor(() => expect(h).toBeDefined());
+    act(() => h.onState({ status: "no_face", boxes: [] }));
+    expect(await screen.findByText(/We can't see your face/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start test" })).toBeDisabled();
+    act(() => h.onState({ status: "camera_covered", boxes: [] }));
+    expect(await screen.findByText(/covered or blocked/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start test" })).toBeDisabled();
+    act(() => h.onState({ status: "ok", boxes: [{ x: 0.3, y: 0.2, w: 0.3, h: 0.4 }] }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Start test" })).toBeEnabled());
+    setFaceMonitorFactory(null);
   });
   it("shows the instructions and keeps Start locked until they are agreed, even with the camera on", async () => {
     vi.spyOn(api, "get").mockResolvedValue({ data: inv() });
