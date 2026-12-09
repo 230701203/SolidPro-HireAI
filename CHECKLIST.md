@@ -213,3 +213,20 @@ Status legend: ✅ done and tested · 🟡 partial · ⬜ not started
 * **Larger starter question set:** the starter aptitude bank now has 65 questions (numerical 13, logical 10, analytical 9, verbal 11, data interpretation 10, pattern 12), the mock technical pool has 32 questions, and there are 24 Repeat-the-Sentence sentences. Arithmetic answers are re-derived by a test, but the questions are still hand-written and **not expert-reviewed**, and the mock technical pool only covers Python, SQL, Git, Docker, JavaScript, React, REST, FastAPI and AutoCAD (other skills get placeholders that cannot be approved). Existing databases receive the new aptitude questions the next time `python -m app.cli bootstrap` runs (it adds only questions that are missing and never changes edited or deactivated ones). Real, job-specific questions need the Anthropic provider or a reviewer.
 * No data-retention or automatic deletion policy exists for resumes, recordings or bulk batches beyond manual deletion of a batch.
 
+## After Phase 7 (recent additions) ✅
+
+| Feature | Status | Verified by |
+|---|---|---|
+| Test redo (reason required, linked to the original) | ✅ | backend + frontend tests |
+| Question selection: manual search and pick, AI, or hybrid (picked first, AI fills the rest) | ✅ | backend + frontend tests |
+| Referrals by link or email | ✅ | backend tests |
+| Face box and covered-camera warning on the camera preview (on-device; nothing stored or sent) | ✅ | unit tests + real Chromium under the production CSP; `camera_covered` event, summary count and flag | 
+| Calendar notes (private, per day) | ✅ | backend + frontend tests + browser |
+| Navigation: main modules on the side, pages as top tabs; merged Applicants/Applications and Job Categories/Job Openings; Analytics moved to the dashboard | ✅ | frontend tests + browser |
+| Loading skeletons; red invalid-field borders (this was broken for all forms) | ✅ | frontend tests + browser |
+
+### Notes on the above
+* **Face detection is guidance only.** Lighting, angle, glasses and low-end cameras affect it; it was verified with sample still images and a black video, not with a broad range of real webcams. If the detector cannot load, the check is skipped silently.
+* Earlier notes saying "no camera" in Phase 5 are superseded: the camera is previewed on the device only and never recorded.
+* Run `alembic upgrade head` after pulling (latest migration is 0011) and `npm install` in `frontend/`.
+
