@@ -1,8 +1,13 @@
-from fastapi import APIRouter, Query
+import asyncio
+import json
+
+from fastapi import APIRouter, Query, Request
+from fastapi.responses import StreamingResponse
 from sqlalchemy import func, select, update
 
 from app.api.dependencies.auth import CurrentUser, DbSession
 from app.core.errors import AppError
+from app.database import SessionLocal
 from app.models import Notification
 from app.models.base import utcnow
 from app.schemas.admin import NotificationOut
@@ -25,6 +30,58 @@ def list_notifications(
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
     rows = db.scalars(stmt.order_by(Notification.created_at.desc(), Notification.id.desc()).limit(page_size).offset((page - 1) * page_size)).all()
     return make_page([NotificationOut.model_validate(n) for n in rows], total, page, page_size)
+
+
+def new_notifications(user_id: int, after_id: int) -> tuple[list[dict], int, int]:
+    """Notifications for this user newer than `after_id`, the new high-water mark and the unread count.
+    Uses its own short-lived session so a long-open stream never pins a database connection."""
+    with SessionLocal() as db:
+        rows = db.scalars(
+            select(Notification).where(Notification.user_id == user_id, Notification.id > after_id).order_by(Notification.id).limit(20)
+        ).all()
+        unread = db.scalar(
+            select(func.count()).select_from(Notification).where(Notification.user_id == user_id, Notification.is_read.is_(False))
+        ) or 0
+    items = [{"id": n.id, "type": n.type, "title": n.title, "message": n.message, "link": n.link} for n in rows]
+    return items, (items[-1]["id"] if items else after_id), unread
+
+
+def latest_notification_id(user_id: int) -> int:
+    with SessionLocal() as db:
+        return db.scalar(select(func.max(Notification.id)).where(Notification.user_id == user_id)) or 0
+
+
+STREAM_POLL_SECONDS = 3
+STREAM_HEARTBEAT_SECONDS = 15
+
+
+@router.get("/stream")
+async def stream(request: Request, user: CurrentUser):
+    """Server-sent events: pushes a `notification` event the moment a new notification exists for the signed-in
+    user, so open pages can refresh themselves without a manual reload. Cookie-authenticated like every other call."""
+    user_id = user.id
+
+    async def events():
+        last_id = await asyncio.to_thread(latest_notification_id, user_id)  # start from "now": no replay
+        yield "retry: 5000\n\n"
+        quiet = 0
+        while not await request.is_disconnected():
+            await asyncio.sleep(STREAM_POLL_SECONDS)
+            items, last_id, unread = await asyncio.to_thread(new_notifications, user_id, last_id)
+            if items:
+                quiet = 0
+                yield f"event: notification\ndata: {json.dumps({'items': items, 'unread': unread})}\n\n"
+            else:
+                quiet += STREAM_POLL_SECONDS
+                if quiet >= STREAM_HEARTBEAT_SECONDS:
+                    quiet = 0
+                    yield ": keep-alive\n\n"
+
+    return StreamingResponse(
+        events(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no", "Connection": "keep-alive"},
+    )
 
 
 @router.get("/unread-count")

@@ -12,6 +12,8 @@ import ChangePasswordPage from "@/pages/auth/ChangePasswordPage";
 import NotificationsPage from "@/pages/NotificationsPage";
 import ProfilePage from "@/pages/ProfilePage";
 import NotFoundPage from "@/pages/NotFoundPage";
+import { useAuth } from "@/contexts/AuthContext";
+import { useLiveUpdates } from "@/hooks/useLiveUpdates";
 
 const ReferralsPage = lazy(() => import("@/pages/referrals/ReferralsPage"));
 const ReferralLandingPage = lazy(() => import("@/pages/referrals/ReferralLandingPage"));
@@ -62,6 +64,8 @@ function EmployeesRedirect() {
 }
 
 export default function App() {
+  const { user } = useAuth();
+  useLiveUpdates(!!user); // pushes fresh data to every open page while signed in
   return (
     <Suspense fallback={<Spinner />}>
       <Routes>
