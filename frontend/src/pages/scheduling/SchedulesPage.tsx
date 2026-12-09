@@ -37,11 +37,12 @@ export default function SchedulesPage() {
         ) : (
           <>
             <TableWrap>
-              <thead><tr><th className={th}>Applicant</th><th className={th}>Window</th><th className={th}>Duration</th><th className={th}>Status</th></tr></thead>
+              <thead><tr><th className={th}>Assigned to</th><th className={th}>Assessment</th><th className={th}>Window</th><th className={th}>Duration</th><th className={th}>Status</th></tr></thead>
               <tbody>
                 {data.items.map((s) => (
                   <tr key={s.id} className="hover:bg-slate-50/60">
-                    <td className={td}><Link to={`/schedules/${s.id}`} className="font-medium text-slate-900 hover:underline">{s.candidate_name}</Link><span className="block text-xs text-slate-500">{s.opening_title}</span></td>
+                    <td className={td}><Link to={`/schedules/${s.id}`} className="font-medium text-slate-900 hover:underline">{s.candidate_name}</Link><span className="block text-xs text-slate-500">for {s.opening_title}</span></td>
+                    <td className={`${td} text-sm`}>{s.assessment_title}</td>
                     <td className={`${td} text-sm`}>{formatDateTime(s.window_start)}<span className="block text-xs text-slate-500">to {formatDateTime(s.window_end)}</span></td>
                     <td className={`${td} tabular-nums`}>{s.duration_minutes} min</td>
                     <td className={td}><div className="flex flex-wrap gap-1"><ScheduleStatusBadge status={s.status} />{s.pending_reschedule && <Badge tone="amber">Reschedule requested</Badge>}{s.monitoring_flagged && <Badge tone="amber">Needs a closer look</Badge>}{s.is_redo && <Badge tone="blue">Redo</Badge>}</div></td>
