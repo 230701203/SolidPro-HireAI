@@ -6,7 +6,7 @@ import { z } from "zod";
 import AuthLayout from "@/layouts/AuthLayout";
 import { Alert, Button, Field, PasswordInput, TextInput } from "@/components/ui";
 import { useAuth } from "@/contexts/AuthContext";
-import { api, errorCode, errorMessage } from "@/services/api";
+import { api, errorCode, errorMessage, fieldErrors } from "@/services/api";
 import { useToast } from "@/components/Toast";
 import { LIMITS } from "@/utils/validation";
 
@@ -29,6 +29,7 @@ export default function LoginPage() {
     register,
     handleSubmit,
     getValues,
+    setError: setFieldError,
     formState: { errors, isSubmitting },
   } = useForm<Form>({ resolver: zodResolver(schema), mode: "onChange", defaultValues: { remember_me: false } });
 
@@ -39,6 +40,14 @@ export default function LoginPage() {
       const from = (location.state as { from?: string } | null)?.from;
       navigate(user.must_change_password ? "/change-password" : from && from !== "/login" ? from : "/dashboard", { replace: true });
     } catch (e) {
+      // The server can refuse a field (for example an address that is not an email). Mark that field instead of only
+      // showing a banner that points at fields nobody can see.
+      const fe = fieldErrors(e);
+      const keys = (["email", "password"] as const).filter((k) => fe[k]);
+      if (keys.length) {
+        keys.forEach((k) => setFieldError(k, { message: k === "email" ? "Enter a valid email address, like name@company.com" : fe[k] }));
+        return;
+      }
       setError({ code: errorCode(e), message: errorMessage(e) });
     }
   };

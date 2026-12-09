@@ -121,6 +121,22 @@ describe("login form", () => {
     expect(await screen.findByText(/waiting for administrator approval/)).toBeInTheDocument();
   });
 
+  it("highlights the email box when the server refuses the address", async () => {
+    unauthenticated();
+    vi.spyOn(api, "post").mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 422, data: { error: { code: "validation_error", message: "Please correct the highlighted fields.", fields: { email: "value is not a valid email address" } } } },
+    });
+    mount(<LoginPage />);
+    const email = await screen.findByLabelText("Email address");
+    await userEvent.type(email, "not-an-email");
+    await userEvent.type(screen.getByLabelText("Password"), "whatever123");
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByText(/Enter a valid email address/)).toBeInTheDocument();
+    expect(email).toHaveAttribute("aria-invalid", "true");
+    expect(screen.queryByText("Please correct the highlighted fields.")).toBeNull();
+  });
+
   it("toggles password visibility", async () => {
     unauthenticated();
     mount(<LoginPage />);

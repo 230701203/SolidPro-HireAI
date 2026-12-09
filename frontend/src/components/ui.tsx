@@ -52,6 +52,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 
 /* ---------------------------------------------------------------- Form controls */
 
+/** Red border and ring for a field with a problem. Important (!) because the normal grey border class is generated later and would otherwise win, leaving the field unmarked. */
+export const invalidClass = "border-red-500! ring-1 ring-red-500/30 focus:ring-red-500/30!";
+
 export const inputClass =
   "block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20 disabled:bg-slate-100";
 
@@ -93,7 +96,7 @@ export const TextInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLIn
       <input
         ref={ref}
         aria-invalid={invalid || undefined}
-        className={`${inputClass} ${invalid ? "border-red-400" : ""} ${className}`}
+        className={`${inputClass} ${invalid ? invalidClass : ""} ${className}`}
         {...rest}
       />
     );
@@ -109,7 +112,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HT
           ref={ref}
           type={show ? "text" : "password"}
           aria-invalid={invalid || undefined}
-          className={`${inputClass} pr-11 ${invalid ? "border-red-400" : ""} ${className}`}
+          className={`${inputClass} pr-11 ${invalid ? invalidClass : ""} ${className}`}
           {...rest}
         />
         <button
@@ -125,16 +128,16 @@ export const PasswordInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HT
   },
 );
 
-export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(function Select(
-  { className = "", ...rest },
+export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement> & { invalid?: boolean }>(function Select(
+  { className = "", invalid, ...rest },
   ref,
 ) {
-  return <select ref={ref} className={`${inputClass} ${className}`} {...rest} />;
+  return <select ref={ref} aria-invalid={invalid || undefined} className={`${inputClass} ${invalid ? invalidClass : ""} ${className}`} {...rest} />;
 });
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement> & { invalid?: boolean }>(
   function Textarea({ className = "", invalid, ...rest }, ref) {
-    return <textarea ref={ref} className={`${inputClass} ${invalid ? "border-red-400" : ""} ${className}`} {...rest} />;
+    return <textarea ref={ref} className={`${inputClass} ${invalid ? invalidClass : ""} ${className}`} {...rest} />;
   },
 );
 
