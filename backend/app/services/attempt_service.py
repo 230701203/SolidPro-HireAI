@@ -25,6 +25,7 @@ from app.models import (
     AssessmentVersion,
     AttemptAnswer,
     AttemptRecording,
+    AttemptSnapshot,
     AttemptStatus,
     Role,
     ScheduleEvent,
@@ -40,6 +41,7 @@ from app.schemas.scheduling import (
     EventsIn,
     PlayOut,
     RecordingOut,
+    SnapshotOut,
     SubmitOut,
     TakeOption,
     TakeQuestion,
@@ -399,3 +401,72 @@ def recording_file(db: Session, user: User, recording_id: int, request: Request)
     except ValueError as exc:
         raise AppError(404, "not_found", "Recording not found.") from exc
 
+
+
+# ---- camera snapshots ---------------------------------------------------------------------------------
+
+SNAPSHOT_REASONS = {"start", "periodic", "no_face", "multiple_faces", "camera_covered"}
+
+
+def _snapshot_out(r: AttemptSnapshot) -> SnapshotOut:
+    return SnapshotOut(id=r.id, reason=r.reason, size_bytes=r.size_bytes, created_at=r.created_at)
+
+
+async def upload_snapshot(db: Session, user: User, attempt_id: int, file: UploadFile, reason: str, session_id: str | None) -> SnapshotOut:
+    att, sch = _load(db, user, attempt_id)
+    _writable(db, att, sch, session_id)
+    if reason not in SNAPSHOT_REASONS:
+        raise AppError(422, "validation_error", "Unknown snapshot reason.")
+    limit = get_settings().max_snapshot_kb * 1024
+    data = await file.read(limit + 1)
+    if not data:
+        raise AppError(422, "empty_snapshot", "The picture was empty.")
+    if len(data) > limit:
+        raise AppError(413, "snapshot_too_large", "The picture is too large.")
+    if data[:3] != b"\xff\xd8\xff":  # JPEG only: nothing else is accepted or stored
+        raise AppError(422, "bad_image", "Only JPEG pictures are accepted.")
+    used = db.scalar(select(func.count()).select_from(AttemptSnapshot).where(AttemptSnapshot.attempt_id == att.id)) or 0
+    if used >= get_settings().max_snapshots_per_attempt:
+        raise AppError(409, "snapshot_limit", "Enough pictures were already saved for this test.")
+    snap = AttemptSnapshot(attempt_id=att.id, stored_name=storage_service.save_bytes(data), mime="image/jpeg", size_bytes=len(data),
+                           sha256=hashlib.sha256(data).hexdigest(), reason=reason)
+    db.add(snap)
+    db.commit()
+    return _snapshot_out(snap)
+
+
+def _snapshot_access(db: Session, user: User, schedule_id: int) -> AssessmentSchedule:
+    """Same rule as listening to recordings: assigned opening plus the permission to schedule or to review results."""
+    sch = sched.get_schedule(db, schedule_id)
+    if user.role not in (Role.ADMIN, Role.EMPLOYEE):
+        raise AppError(404, "not_found", "Not found.")
+    application = application_service.get_application(db, sch.application_id)
+    access.require_opening_access(db, user, application.opening_id)
+    if not (access.has_permission(db, user, "schedule_tests") or access.has_permission(db, user, "review_results")):
+        raise AppError(403, "forbidden", "You do not have permission to perform this action.")
+    return sch
+
+
+def list_snapshots(db: Session, user: User, schedule_id: int, request: Request) -> list[SnapshotOut]:
+    sch = _snapshot_access(db, user, schedule_id)
+    att = db.scalar(select(TestAttempt).where(TestAttempt.schedule_id == sch.id))
+    if att is None:
+        return []
+    rows = db.scalars(select(AttemptSnapshot).where(AttemptSnapshot.attempt_id == att.id).order_by(AttemptSnapshot.created_at, AttemptSnapshot.id)).all()
+    if rows:
+        audit_service.log_action(db, "snapshots.viewed", actor=user, entity_type="attempt", entity_id=att.id, request=request)
+        db.commit()
+    return [_snapshot_out(r) for r in rows]
+
+
+def snapshot_file(db: Session, user: User, snapshot_id: int):
+    snap = db.get(AttemptSnapshot, snapshot_id)
+    if snap is None:
+        raise AppError(404, "not_found", "Picture not found.")
+    att = db.get(TestAttempt, snap.attempt_id)
+    assert att is not None
+    _snapshot_access(db, user, att.schedule_id)
+    try:
+        return storage_service.path_for(snap.stored_name), snap.mime
+    except ValueError as exc:
+        raise AppError(404, "not_found", "Picture not found.") from exc

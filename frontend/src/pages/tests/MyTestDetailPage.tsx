@@ -105,7 +105,7 @@ export default function MyTestDetailPage() {
               <h2 className="text-sm font-semibold text-slate-900">1. Agree to the instructions</h2>
               <label className="mt-2 flex items-start gap-2 text-sm text-slate-700">
                 <input type="checkbox" className="mt-0.5 size-4" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-                <span>I have read and agree to the instructions above. I understand the test is timed, my answers{t.has_repeat_sentence ? " and spoken recordings" : ""} are stored for assessment, and my camera must stay on.</span>
+                <span>I have read and agree to the instructions above. I understand the test is timed, my answers{t.has_repeat_sentence ? " and spoken recordings" : ""} are stored for assessment, still pictures from my camera are taken during the test and shown to the reviewers, and my camera must stay on.</span>
               </label>
             </div>
             <div>

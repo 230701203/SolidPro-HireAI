@@ -160,3 +160,20 @@ class AttemptRecording(Base):
     sha256: Mapped[str] = mapped_column(String(64))
     is_final: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class AttemptSnapshot(Base):
+    """A still photo taken from the applicant's camera during a test, so reviewers can see who sat it.
+    Stored privately like recordings: only an opaque stored name is kept, and it is served only to authorised staff."""
+
+    __tablename__ = "attempt_snapshots"
+    __table_args__ = (Index("ix_attempt_snapshots_attempt", "attempt_id", "created_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    attempt_id: Mapped[int] = mapped_column(ForeignKey("test_attempts.id", ondelete="CASCADE"))
+    stored_name: Mapped[str] = mapped_column(String(100))
+    mime: Mapped[str] = mapped_column(String(30))
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    sha256: Mapped[str] = mapped_column(String(64))
+    reason: Mapped[str] = mapped_column(String(30))  # "start", "periodic" or the face problem that triggered it
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

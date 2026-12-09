@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import RecordingPlayer from "@/components/RecordingPlayer";
+import SnapshotGallery from "@/components/SnapshotGallery";
 import { api, errorMessage } from "@/services/api";
 import { Alert, Badge, Button, Card, ErrorState, Field, Modal, PageHeader, Spinner, Textarea, TextInput } from "@/components/ui";
 import { ScheduleStatusBadge, localToIso } from "@/components/ScheduleBadge";
@@ -195,6 +196,7 @@ export default function ScheduleDetailPage() {
         </Card>
       )}
 
+      {s.attempt && <SnapshotGallery scheduleId={s.id} />}
       {s.monitoring && <MonitoringCard m={s.monitoring} />}
 
       <Card className="p-5">

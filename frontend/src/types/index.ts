@@ -473,6 +473,7 @@ export interface ScheduleDetail extends ScheduleListItem {
   redo_of_id: number | null; redo_reason: string | null; redone_as_id: number | null; can_redo: boolean;
 }
 export interface RecordingItem { id: number; question_id: number; attempt_no: number; size_bytes: number; duration_ms: number | null; mime: string; created_at: string }
+export interface SnapshotItem { id: number; reason: string; size_bytes: number; created_at: string }
 export interface Invitation {
   id: number; application_id: number; opening_title: string; assessment_title: string; status: ScheduleStatus; window_start: string; window_end: string;
   duration_minutes: number; instructions: string | null; link_expires_at: string; sections: { kind: string; title: string; questions: number }[];

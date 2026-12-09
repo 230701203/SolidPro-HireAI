@@ -7,6 +7,7 @@ import { Alert, Button, Modal, Spinner } from "@/components/ui";
 import CameraPreview from "@/components/CameraPreview";
 import TestInstructions from "@/components/TestInstructions";
 import { stopCamera, useCamera } from "@/proctoring/camera";
+import { useSnapshots } from "@/proctoring/useSnapshots";
 import { FACE_WARNINGS, type FaceEventKind, type FaceState } from "@/proctoring/faceMonitor";
 import { micProblem, recorderType, speak } from "@/utils/speech";
 import { sessionKey } from "./MyTestDetailPage";
@@ -245,6 +246,7 @@ export default function TestRunnerPage() {
   // and tell the reviewers when it goes off or on.
   const camera = useCamera();
   const lastCamera = useRef(camera.status);
+  useSnapshots({ stream: camera.status === "on" ? camera.stream : null, attemptId: Number(id), headers, face: faceState.status, enabled: !closed });
   useEffect(() => { if (!closed && camera.status === "idle") void camera.start(); }, [closed, camera.status, camera.start]);
   useEffect(() => { if (closed) stopCamera(); }, [closed]);
   useEffect(() => () => stopCamera(), []);

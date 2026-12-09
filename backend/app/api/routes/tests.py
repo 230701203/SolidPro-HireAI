@@ -5,7 +5,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Header, Req
 from app.api.dependencies.auth import CurrentUser, DbSession
 from app.core.rate_limit import rate_limit
 from app.schemas.scheduling import (
-    AlternativeResponse, AnswersIn, AnswersSaved, AttemptOut, EventsIn, InvitationOut, PlayOut, RecordingOut, RescheduleIn, StartRequest, SubmitOut,
+    AlternativeResponse, AnswersIn, AnswersSaved, AttemptOut, EventsIn, InvitationOut, PlayOut, RecordingOut, RescheduleIn, SnapshotOut, StartRequest, SubmitOut,
 )
 from app.services import attempt_service as attempts
 from app.services import evaluation_service
@@ -72,6 +72,13 @@ def play(attempt_id: int, question_id: int, user: CurrentUser, db: DbSession, se
 async def upload_recording(attempt_id: int, question_id: int, user: CurrentUser, db: DbSession, file: UploadFile = File(...),
                            duration_ms: int | None = Form(default=None), session: str | None = SessionHeader):
     return await attempts.upload_recording(db, user, attempt_id, question_id, file, duration_ms, session)
+
+
+@router.post("/attempts/{attempt_id}/snapshots", response_model=SnapshotOut, status_code=201,
+             dependencies=[Depends(rate_limit("snapshot_upload", 120, 600))])
+async def upload_snapshot(attempt_id: int, user: CurrentUser, db: DbSession, file: UploadFile = File(...),
+                          reason: str = Form(default="periodic"), session: str | None = SessionHeader):
+    return await attempts.upload_snapshot(db, user, attempt_id, file, reason, session)
 
 
 @router.post("/attempts/{attempt_id}/events")

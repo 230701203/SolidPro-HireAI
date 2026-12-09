@@ -665,3 +665,54 @@ def test_list_filters_and_audit(case):
         att = db.scalars(select(TestAttempt)).first()
         assert att is None
     assert utcnow()
+
+
+# ------------------------------------------------------------------ camera snapshots
+
+JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 400
+
+
+def test_snapshots_are_stored_for_reviewers_only_and_validated(admin):
+    o, ap, a = approved_app(admin)
+    publish(admin, a)
+    s = make_schedule(admin, a)
+    att = accepted_start(ap, s)
+    url = f"/api/attempts/{att['id']}/snapshots"
+
+    def up(data=JPEG, reason="start", h=None):
+        return ap.post(url, headers=h or sess(att), data={"reason": reason}, files={"file": ("p.jpg", data, "image/jpeg")})
+
+    r = up()
+    assert r.status_code == 201 and r.json()["reason"] == "start"
+    sid = r.json()["id"]
+    assert up(b"not an image").json()["error"]["code"] == "bad_image"
+    assert up(b"").json()["error"]["code"] == "empty_snapshot"
+    assert up(reason="weird").status_code == 422
+    assert up(h={"X-Attempt-Session": "wrong"}).status_code == 409  # a replaced window cannot add pictures
+    got = admin.get(f"/api/snapshots/{sid}/file")
+    assert got.status_code == 200 and got.content == JPEG and got.headers["content-type"] == "image/jpeg"
+    assert [x["id"] for x in admin.get(f"/api/schedules/{s['id']}/snapshots").json()] == [sid]
+    assert ap.get(f"/api/snapshots/{sid}/file").status_code == 404  # the applicant cannot fetch it back
+    assert ap.get(f"/api/schedules/{s['id']}/snapshots").status_code == 404
+    unassigned = recruiter(admin, "sn@solidpro-test.com", perms=("schedule_tests",))
+    assert unassigned.get(f"/api/snapshots/{sid}/file").status_code == 404
+    with SessionLocal() as db:
+        assert db.scalars(select(AuditLog).where(AuditLog.action == "snapshots.viewed")).all()
+
+
+def test_snapshot_count_and_size_are_capped(admin, monkeypatch):
+    from app.core.config import get_settings
+    monkeypatch.setattr(get_settings(), "max_snapshots_per_attempt", 2)
+    monkeypatch.setattr(get_settings(), "max_snapshot_kb", 1)
+    o, ap, a = approved_app(admin)
+    publish(admin, a)
+    s = make_schedule(admin, a)
+    att = accepted_start(ap, s)
+    url = f"/api/attempts/{att['id']}/snapshots"
+
+    def post(d):
+        return ap.post(url, headers=sess(att), data={"reason": "periodic"}, files={"file": ("p.jpg", d, "image/jpeg")})
+
+    assert post(b"\xff\xd8\xff" + b"\x00" * 2000).status_code == 413
+    assert post(JPEG).status_code == 201 and post(JPEG).status_code == 201
+    assert post(JPEG).json()["error"]["code"] == "snapshot_limit"
