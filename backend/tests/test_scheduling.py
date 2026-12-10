@@ -768,3 +768,45 @@ def test_writing_can_be_switched_off_and_added_by_hand(admin):
     assert w and w[0]["questions"][0]["q_type"] == "email" and w[0]["questions"][0]["marks"] == 5
     short = admin.post(f"/api/assessments/{d['id']}/questions", json={"section": "writing", "text": "Too short", "q_type": "essay"})
     assert short.status_code == 422
+
+
+def test_missing_recording_file_is_a_clear_404_not_a_server_error(admin):
+    import os
+    from app.models import AttemptRecording
+    o, ap, a = approved_app(admin)
+    publish(admin, a)
+    s = make_schedule(admin, a)
+    att = accepted_start(ap, s)
+    rs = qs(att, "repeat_sentence")[0]
+    ap.post(f"/api/attempts/{att['id']}/questions/{rs['id']}/play", headers=sess(att))
+    rid = ap.post(f"/api/attempts/{att['id']}/questions/{rs['id']}/recording", headers=sess(att), files={"file": ("r.webm", AUDIO, "audio/webm")}).json()["id"]
+    assert admin.get(f"/api/recordings/{rid}/file").status_code == 200
+    with SessionLocal() as db:
+        name = db.get(AttemptRecording, rid).stored_name
+    from app.services import storage_service
+    os.remove(storage_service.path_for(name))
+    r = admin.get(f"/api/recordings/{rid}/file")
+    assert r.status_code == 404 and r.json()["error"]["code"] == "recording_file_missing"
+
+
+def test_relative_upload_dir_is_anchored_to_the_backend_folder_and_old_files_are_still_found(tmp_path, monkeypatch):
+    from app.core.config import get_settings
+    from app.services import storage_service
+    monkeypatch.setattr(get_settings(), "upload_dir", "./hireai-anchor-test")
+    elsewhere = tmp_path / "launch"
+    elsewhere.mkdir()
+    monkeypatch.chdir(elsewhere)
+    root = storage_service._root()
+    try:
+        assert root == (storage_service.BACKEND_DIR / "hireai-anchor-test").resolve()  # not the launch folder
+        name = storage_service.save_bytes(b"new")
+        assert storage_service.path_for(name).parent == root
+        legacy = elsewhere / "hireai-anchor-test"
+        legacy.mkdir()
+        (legacy / "abc123").write_bytes(b"old")  # saved by an older version that used the launch folder
+        assert storage_service.path_for("abc123").read_bytes() == b"old"
+    finally:
+        storage_service.delete(name)
+        for p in root.glob("*"):
+            p.unlink()
+        root.rmdir()
