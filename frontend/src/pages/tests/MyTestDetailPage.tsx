@@ -9,6 +9,7 @@ import { useToast } from "@/components/Toast";
 import CameraPreview from "@/components/CameraPreview";
 import TestInstructions from "@/components/TestInstructions";
 import { stopCamera, useCamera } from "@/proctoring/camera";
+import { FACE_WARNINGS, type FaceState } from "@/proctoring/faceMonitor";
 import { formatDateTime, humanize } from "@/utils/format";
 import type { Invitation, TakeAttempt } from "@/types";
 
@@ -25,6 +26,7 @@ export default function MyTestDetailPage() {
   const [preferred, setPreferred] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const camera = useCamera();
+  const [face, setFace] = useState<FaceState>({ status: "starting", boxes: [] });
   const started = useRef(false);
   // A camera turned on here carries into the test; leaving this page any other way switches it off again.
   useEffect(() => () => { if (!started.current) stopCamera(); }, []);
@@ -55,6 +57,9 @@ export default function MyTestDetailPage() {
   if (isLoading) return <Spinner variant="page" />;
   if (error || !t) return <Card><ErrorState message={errorMessage(error)} onRetry={() => void refetch()} /></Card>;
   const resuming = t.status === "in_progress";
+  const faceWarning = camera.status === "on" ? FACE_WARNINGS[face.status] ?? null : null;
+  // Starts only once one face is clearly in view. If the detector itself cannot run (unavailable), nobody is locked out.
+  const faceReady = camera.status === "on" && (face.status === "ok" || face.status === "unavailable");
   const suggested = t.reschedules.filter((r) => r.status === "alternative_suggested");
   return (
     <>
@@ -111,11 +116,15 @@ export default function MyTestDetailPage() {
             <div>
               <h2 className="text-sm font-semibold text-slate-900">2. Turn on your camera</h2>
               <div className="mt-2 flex flex-wrap items-center gap-4">
-                <CameraPreview stream={camera.stream} className="h-[90px] w-[120px]" />
+                <CameraPreview stream={camera.stream} className="h-[90px] w-[120px]" onFaceState={setFace} />
                 <div className="space-y-2 text-sm">
-                  {camera.status === "on"
-                    ? <p className="font-medium text-emerald-700" role="status">Your camera is on. Keep your face visible and your surroundings well lit. A box appears around your face, and you will see a warning if the lens is covered. This check runs on your device; no pictures or video are saved or sent.</p>
-                    : <Button variant="secondary" loading={camera.status === "requesting"} onClick={() => { setErr(null); void camera.start(); }}><Camera className="size-4" /> Turn on camera</Button>}
+                  {camera.status !== "on"
+                    ? <Button variant="secondary" loading={camera.status === "requesting"} onClick={() => { setErr(null); void camera.start(); }}><Camera className="size-4" /> Turn on camera</Button>
+                    : faceWarning
+                      ? <Alert kind="warning"><span role="alert">{faceWarning} You cannot start the test until your face is clearly visible.</span></Alert>
+                      : face.status === "starting"
+                        ? <p className="text-slate-600" role="status">Checking that your face is visible…</p>
+                        : <p className="font-medium text-emerald-700" role="status">Your camera is on and your face is visible. Keep it visible and your surroundings well lit during the test. This check runs on your device; nothing from this check is saved or sent.</p>}
                   {camera.status === "denied" && <p className="text-red-700" role="alert">Camera access was blocked. Allow the camera in your browser's address bar, then try again.</p>}
                   {camera.status === "unsupported" && <p className="text-red-700" role="alert">This browser cannot use a camera. Please use a current version of Chrome, Edge or Safari.</p>}
                   {camera.status === "lost" && <p className="text-red-700" role="alert">Your camera was turned off or disconnected. Turn it on again to continue.</p>}
@@ -123,8 +132,8 @@ export default function MyTestDetailPage() {
               </div>
             </div>
             <div>
-              <Button disabled={!consent || camera.status !== "on"} loading={start.isPending} onClick={() => { setErr(null); start.mutate(); }}>{resuming ? "Resume test" : "Start test"}</Button>
-              {(!consent || camera.status !== "on") && <p className="mt-2 text-xs text-slate-500">{!consent ? "Agree to the instructions" : "Turn on your camera"}{!consent && camera.status !== "on" ? " and turn on your camera" : ""} to continue.</p>}
+              <Button disabled={!consent || !faceReady} loading={start.isPending} onClick={() => { setErr(null); start.mutate(); }}>{resuming ? "Resume test" : "Start test"}</Button>
+              {(!consent || !faceReady) && <p className="mt-2 text-xs text-slate-500">{!consent ? "Agree to the instructions" : camera.status !== "on" ? "Turn on your camera" : "Show your face to the camera"}{!consent && !faceReady ? (camera.status !== "on" ? " and turn on your camera" : " and show your face to the camera") : ""} to continue.</p>}
             </div>
           </div>
         )}
