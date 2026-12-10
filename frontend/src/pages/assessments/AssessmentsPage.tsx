@@ -33,15 +33,16 @@ export default function AssessmentsPage() {
         ) : (
           <>
             <TableWrap>
-              <thead><tr><th className={th}>Assessment</th><th className={th}>Status</th><th className={th}>Questions</th><th className={th}>Marks</th><th className={th}>Published</th><th className={th}>Created</th></tr></thead>
+              <thead><tr><th className={th}>Assessment</th><th className={th}>Assigned to</th><th className={th}>Status</th><th className={th}>Questions</th><th className={th}>Marks</th><th className={th}>Published</th><th className={th}>Created</th></tr></thead>
               <tbody>
                 {data.items.map((a) => (
                   <tr key={a.id} className="hover:bg-slate-50/60">
-                    <td className={td}><Link to={`/assessments/${a.id}`} className="font-medium text-slate-900 hover:underline">{a.title}</Link><span className="block text-xs text-slate-500">{a.candidate_name} · {a.opening_title}{a.is_mock && " · MOCK"}</span></td>
+                    <td className={td}><Link to={`/assessments/${a.id}`} className="font-medium text-slate-900 hover:underline">{a.title}</Link>{a.is_mock && <span className="block text-xs text-slate-500">MOCK</span>}</td>
+                    <td className={td}><span className="font-medium text-slate-900">{a.candidate_name}</span><span className="block text-xs text-slate-500">for {a.opening_title}</span></td>
                     <td className={td}><AssessmentStatusBadge status={a.status} version={a.latest_version} /></td>
                     <td className={`${td} tabular-nums`}>{a.question_count}{a.pending_count > 0 && <span className="ml-1 text-xs text-amber-700">({a.pending_count} to review)</span>}</td>
                     <td className={`${td} tabular-nums`}>{a.total_marks}</td>
-                    <td className={td}>{a.published_version ? `v${a.published_version}` : "—"}</td>
+                    <td className={td}>{a.published_version ? `Version ${a.published_version}` : "Not published"}</td>
                     <td className={td}>{formatDate(a.created_at)}</td>
                   </tr>
                 ))}

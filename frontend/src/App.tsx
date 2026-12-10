@@ -9,7 +9,6 @@ import ForgotPasswordPage from "@/pages/auth/ForgotPasswordPage";
 import ResetPasswordPage from "@/pages/auth/ResetPasswordPage";
 import VerifyEmailPage from "@/pages/auth/VerifyEmailPage";
 import ChangePasswordPage from "@/pages/auth/ChangePasswordPage";
-import NotificationsPage from "@/pages/NotificationsPage";
 import ProfilePage from "@/pages/ProfilePage";
 import NotFoundPage from "@/pages/NotFoundPage";
 import { useAuth } from "@/contexts/AuthContext";
@@ -90,7 +89,7 @@ export default function App() {
           <Route element={<AppLayout />}>
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/calendar" element={<CalendarPage />} />
-            <Route path="/notifications" element={<NotificationsPage />} />
+            <Route path="/notifications" element={<Navigate to="/" replace />} />
             <Route path="/profile" element={<ProfilePage />} />
             <Route element={<ProtectedRoute roles={["admin"]} />}>
               <Route path="/admin/employees" element={<EmployeesRedirect />} />

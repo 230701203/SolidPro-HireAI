@@ -120,7 +120,7 @@ export default function ScheduleDetailPage() {
   const clientEvents = s.events.filter((e) => e.client_reported);
   return (
     <>
-      <PageHeader title={s.candidate_name} description={`${s.opening_title} · ${s.assessment_title} (v${s.version})`} actions={<Link to="/schedules" className="text-sm text-brand-700 hover:underline">← All schedules</Link>} />
+      <PageHeader title={s.candidate_name} description={`Assigned to this applicant · for ${s.opening_title} · Assessment: ${s.assessment_title} (approved version ${s.version})`} actions={<Link to="/schedules" className="text-sm text-brand-700 hover:underline">← All schedules</Link>} />
       {s.is_mock && <div className="mb-4"><Alert kind="warning"><strong>MOCK content.</strong> This assessment was generated in mock mode.</Alert></div>}
       <Card className="mb-6 p-5">
         <div className="flex flex-wrap items-center gap-3"><ScheduleStatusBadge status={s.status} />{pending.length > 0 && <Badge tone="amber">Reschedule requested</Badge>}{s.redo_of_id && <Badge tone="blue">Redo</Badge>}</div>
