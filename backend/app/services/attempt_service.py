@@ -17,6 +17,8 @@ from fastapi import Request, UploadFile
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+import logging
+
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.models import (
@@ -52,6 +54,8 @@ from app.services import access, application_service, audit_service, evaluation_
 MCQ_KINDS = ("mcq", "aptitude")
 MAX_EVENTS_PER_ATTEMPT = 500
 DEFAULT_RS = {"rs_max_replays": 1, "rs_max_attempts": 1, "rs_record_seconds": 20}
+
+log = logging.getLogger(__name__)
 
 
 def _grace() -> timedelta:
@@ -416,9 +420,13 @@ def recording_file(db: Session, user: User, recording_id: int, request: Request)
     audit_service.log_action(db, "recording.accessed", actor=user, entity_type="attempt_recording", entity_id=rec.id, request=request)
     db.commit()
     try:
-        return storage_service.path_for(rec.stored_name), rec.mime
+        path = storage_service.path_for(rec.stored_name)
     except ValueError as exc:
         raise AppError(404, "not_found", "Recording not found.") from exc
+    if not path.is_file():
+        log.error("recording %s: file %s is missing from storage", rec.id, rec.stored_name)
+        raise AppError(404, "recording_file_missing", "The audio file for this recording is missing on the server, so it cannot be played. Check that the server's upload folder (UPLOAD_DIR) is the same one used when the test was taken.")
+    return path, rec.mime
 
 
 
@@ -486,6 +494,9 @@ def snapshot_file(db: Session, user: User, snapshot_id: int):
     assert att is not None
     _snapshot_access(db, user, att.schedule_id)
     try:
-        return storage_service.path_for(snap.stored_name), snap.mime
+        path = storage_service.path_for(snap.stored_name)
     except ValueError as exc:
         raise AppError(404, "not_found", "Picture not found.") from exc
+    if not path.is_file():
+        raise AppError(404, "snapshot_file_missing", "The picture file is missing on the server.")
+    return path, snap.mime

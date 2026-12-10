@@ -196,7 +196,7 @@ All backend settings live in `backend/.env` (copy `backend/.env.example`). The o
 | `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_INITIAL_PASSWORD` | First administrator (used only by `bootstrap`) |
 | `FRONTEND_URL`, `CORS_ORIGINS` | Where the app is served (links in emails, allowed origins) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_*` | Outgoing email. Empty host in development means emails are only logged. Mailpit uses port 1025. |
-| `UPLOAD_DIR`, `MAX_UPLOAD_MB`, `BULK_MAX_FILES` | Private file storage for resumes and recordings, and upload limits |
+| `UPLOAD_DIR`, `MAX_UPLOAD_MB`, `BULK_MAX_FILES` | Private file storage for resumes, recordings and test pictures, and upload limits. A relative `UPLOAD_DIR` (default `./storage`) is always resolved inside `backend/`, wherever the server is started from. **Back this folder up and keep it when you redeploy**: if it is lost or changed, recordings can no longer be played (the player says the file is missing) |
 | `AI_PROVIDER` | `mock` (default), `anthropic` or `gemini` |
 | `STT_PROVIDER` | Speech-to-text for Repeat the Sentence: `mock` (every recording needs a person) or `openai` |
 | `SWEEPER_ENABLED` | Background job that auto-submits overdue tests and expires missed windows |
