@@ -1,10 +1,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
 
 import {
-  Bell,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -14,6 +12,7 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import { NotificationBell, NotificationPopups } from "@/components/NotificationCenter";
 import { api } from "@/services/api";
 import ThemeToggle from "@/components/ThemeToggle";
 import { clearReferral, readReferral } from "@/utils/referral";
@@ -75,30 +74,6 @@ function DateTimeDisplay() {
         </time>
       </div>
     </div>
-  );
-}
-
-function NotificationBell() {
-  const { data } = useQuery({
-    queryKey: ["notifications", "unread-count"],
-    queryFn: async () =>
-      (await api.get<{ count: number }>("/notifications/unread-count")).data.count,
-    refetchInterval: 30_000,
-  });
-
-  return (
-    <Link
-      to="/notifications"
-      aria-label={`Notifications${data ? `, ${data} unread` : ""}`}
-      className="relative flex size-10 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100"
-    >
-      <Bell className="size-5" />
-      {!!data && (
-        <span className="absolute -right-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-semibold leading-4 text-white">
-          {data > 99 ? "99+" : data}
-        </span>
-      )}
-    </Link>
   );
 }
 
@@ -284,7 +259,6 @@ function pageTitle(pathname: string, items: NavItem[]): string {
   }
   if (best) return best.label;
   if (pathname.startsWith("/profile") || pathname.startsWith("/applicant/profile")) return "My Profile";
-  if (pathname.startsWith("/notifications")) return "Notifications";
   return "";
 }
 
@@ -401,6 +375,7 @@ export default function AppLayout() {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
+        <NotificationPopups />
         <header className="flex h-[68px] shrink-0 items-center gap-3 border-b border-slate-200/70 bg-white px-4 sm:px-6">
           <button
             className="rounded-lg p-2 hover:bg-slate-100 lg:hidden"
