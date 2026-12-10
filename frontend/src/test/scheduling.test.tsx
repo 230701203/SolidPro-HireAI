@@ -165,6 +165,28 @@ describe("Test runner", () => {
     expect(screen.getByLabelText("def")).toBeChecked();
   });
 
+  it("lets the applicant write an essay, saves the text, and blocks a manual submit under the minimum words", async () => {
+    const a = attempt();
+    a.sections = [{ kind: "writing", title: "Writing", questions: [{ id: 7, section: "writing", position: 1, text: "Write an email asking for leave.", options: null, marks: 10, selected: null, marked: false, plays_used: 0, plays_allowed: null, recordings_used: 0, recordings_allowed: null, q_type: "email", text_answer: null, min_words: 5, max_words: 8 }] }];
+    vi.spyOn(api, "get").mockResolvedValue({ data: a });
+    const put = vi.spyOn(api, "put").mockResolvedValue({ data: {} });
+    const post = vi.spyOn(api, "post").mockResolvedValue({ data: {} });
+    open();
+    expect(await screen.findByText("Write an email asking for leave.")).toBeInTheDocument();
+    const box = screen.getByLabelText(/your email/i);
+    await userEvent.type(box, "Dear sir please grant");
+    expect(screen.getByTestId("word-count")).toHaveTextContent("4 / 8 words");
+    await waitFor(() => expect(put).toHaveBeenCalledWith("/attempts/11/answers", expect.objectContaining({ answers: [expect.objectContaining({ question_id: 7, text: "Dear sir please grant" })] }), expect.anything()), { timeout: 4000 });
+    await userEvent.click(screen.getByRole("button", { name: "Submit test" }));
+    expect(await screen.findByText(/it needs at least 5/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Submit now" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Keep working" }));
+    await userEvent.type(box, " me leave");
+    await userEvent.click(screen.getByRole("button", { name: "Submit test" }));
+    await userEvent.click(screen.getByRole("button", { name: "Submit now" }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith("/attempts/11/submit", null, expect.anything()));
+  });
+
   it("asks for confirmation before submitting", async () => {
     vi.spyOn(api, "get").mockResolvedValue({ data: attempt() });
     const post = vi.spyOn(api, "post").mockResolvedValue({ data: {} });

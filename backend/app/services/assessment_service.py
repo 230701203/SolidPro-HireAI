@@ -61,10 +61,10 @@ from app.schemas.assessment import (
     VersionDetail,
     VersionOut,
 )
-from app.services import access, application_service, audit_service, question_bank_service
+from app.services import access, application_service, audit_service, question_bank_service, writing_topics
 
-SECTION_TITLES = {SectionKind.MCQ: "MCQ", SectionKind.APTITUDE: "Aptitude", SectionKind.REPEAT_SENTENCE: "Repeat the Sentence"}
-SECTION_ORDER = [SectionKind.MCQ, SectionKind.APTITUDE, SectionKind.REPEAT_SENTENCE]
+SECTION_TITLES = {SectionKind.MCQ: "MCQ", SectionKind.APTITUDE: "Aptitude", SectionKind.REPEAT_SENTENCE: "Repeat the Sentence", SectionKind.WRITING: "Writing"}
+SECTION_ORDER = [SectionKind.MCQ, SectionKind.APTITUDE, SectionKind.REPEAT_SENTENCE, SectionKind.WRITING]
 NOTICE = (
     "Questions are drafts until a person approves them. Applicants cannot see any question or answer; only an approved, "
     "published version can ever be used for a test."
@@ -124,7 +124,15 @@ def _questions(db: Session, a: Assessment) -> list[AssessmentQuestion]:
 
 
 def _section_for(db: Session, a: Assessment, kind: SectionKind) -> AssessmentSection:
-    return db.scalars(select(AssessmentSection).where(AssessmentSection.assessment_id == a.id, AssessmentSection.kind == kind)).one()
+    sec = db.scalars(select(AssessmentSection).where(AssessmentSection.assessment_id == a.id, AssessmentSection.kind == kind)).one_or_none()
+    if sec is None and kind == SectionKind.WRITING:  # assessments made before the Writing section existed get it on first use
+        sec = AssessmentSection(assessment_id=a.id, kind=kind, position=(db.scalar(select(func.max(AssessmentSection.position)).where(AssessmentSection.assessment_id == a.id)) or 0) + 1,
+                                title=SECTION_TITLES[kind])
+        db.add(sec)
+        db.flush()
+    if sec is None:
+        raise AppError(404, "not_found", "Section not found.")
+    return sec
 
 
 def _next_position(db: Session, section: AssessmentSection) -> int:
@@ -158,7 +166,7 @@ def build_snapshot(db: Session, a: Assessment) -> dict:
             "questions": [
                 {"question_id": q.id, "position": i + 1, "text": q.text, "options": q.options, "correct_index": q.correct_index,
                  "explanation": q.explanation, "difficulty": q.difficulty.value, "topic": q.topic, "skill": q.skill,
-                 "marks": q.marks, "source": q.source.value, "bank_question_id": q.bank_question_id}
+                 "marks": q.marks, "source": q.source.value, "bank_question_id": q.bank_question_id, "q_type": q.q_type}
                 for i, q in enumerate(items)
             ],
         })
@@ -166,6 +174,7 @@ def build_snapshot(db: Session, a: Assessment) -> dict:
     return {
         "assessment_id": a.id, "title": a.title, "difficulty": a.difficulty.value, "duration_minutes": a.duration_minutes,
         "repeat_sentence_settings": {k: cfg.get(k) for k in ("rs_max_replays", "rs_max_attempts", "rs_record_seconds")},
+        "writing_settings": {"min_words": cfg.get("writing_min_words", 50), "max_words": cfg.get("writing_max_words", 100)},
         "generated_with": {"provider": a.provider, "model": a.model, "is_mock": a.is_mock, "prompt_version": a.prompt_version},
         "sections": sections, "total_marks": sum(s["total_marks"] for s in sections),
     }
@@ -470,7 +479,8 @@ def generate(db: Session, user: User, req: GenerateRequest, request: Request) ->
     )
     db.add(a)
     db.flush()
-    secs = {k: AssessmentSection(assessment_id=a.id, kind=k, position=i + 1, title=SECTION_TITLES[k]) for i, k in enumerate(SECTION_ORDER)}
+    kinds = [k for k in SECTION_ORDER if k != SectionKind.WRITING or cfg.writing_count > 0]
+    secs = {k: AssessmentSection(assessment_id=a.id, kind=k, position=i + 1, title=SECTION_TITLES[k]) for i, k in enumerate(kinds)}
     db.add_all(secs.values())
     db.flush()
     source = QuestionSource.TEMPLATE if provider.is_mock else QuestionSource.AI
@@ -494,11 +504,16 @@ def generate(db: Session, user: User, req: GenerateRequest, request: Request) ->
     for i, s in enumerate(sentences):
         db.add(AssessmentQuestion(assessment_id=a.id, section_id=secs[SectionKind.REPEAT_SENTENCE].id, kind=SectionKind.REPEAT_SENTENCE, position=i + 1, source=source,
                                   text=s.text, difficulty=Difficulty(s.difficulty), topic="Repeat the sentence", marks=cfg.rs_marks))
+    if cfg.writing_count > 0:
+        for i, (wkind, prompt) in enumerate(writing_topics.pick(a.id, cfg.writing_count)):
+            db.add(AssessmentQuestion(assessment_id=a.id, section_id=secs[SectionKind.WRITING].id, kind=SectionKind.WRITING, position=i + 1, source=QuestionSource.TEMPLATE,
+                                      text=prompt, difficulty=Difficulty.MEDIUM, topic="Email writing" if wkind == "email" else "Essay writing", q_type=wkind, marks=cfg.writing_marks))
+        notes.append(f"The Writing topic{'s were' if cfg.writing_count > 1 else ' was'} picked from a curated list. Edit or replace it before approving.")
     a.generation_notes = notes
     if provider.is_mock:
         notes.insert(0, "MOCK mode: questions come from a small curated pool or are placeholders. Set AI_PROVIDER=gemini (or anthropic) for job- and resume-specific questions.")
     _log(db, user, request, "assessment.generated", a, application_id=app.id, provider=provider.name, mock=provider.is_mock,
-         mode=mode, counts={"mcq": len(mcqs), "mcq_from_bank": len(bank_mcq), "aptitude": len(picks), "repeat_sentence": len(sentences)})
+         mode=mode, counts={"mcq": len(mcqs), "mcq_from_bank": len(bank_mcq), "aptitude": len(picks), "repeat_sentence": len(sentences), "writing": cfg.writing_count})
     db.commit()
     return a
 
@@ -529,7 +544,12 @@ def _get_q(db: Session, a: Assessment, qid: int) -> AssessmentQuestion:
 
 def _validate_final(q: AssessmentQuestion) -> None:
     errs: dict[str, str] = {}
-    if q.kind == SectionKind.REPEAT_SENTENCE:
+    if q.kind == SectionKind.WRITING:
+        if not 10 <= len(q.text.strip()) <= 600:
+            errs["text"] = "Write the topic or instructions in 10 to 600 characters"
+        if q.q_type not in ("essay", "email"):
+            errs["q_type"] = "Choose essay or email"
+    elif q.kind == SectionKind.REPEAT_SENTENCE:
         if not 5 <= len(q.text.split()) <= 30:
             errs["text"] = "The sentence should be 5 to 30 words"
     else:
@@ -546,8 +566,8 @@ def update_question(db: Session, user: User, a: Assessment, qid: int, data: Ques
     require_edit(db, user, a)
     q = _get_q(db, a, qid)
     patch = data.model_dump(exclude_unset=True)
-    if q.kind == SectionKind.REPEAT_SENTENCE and (patch.get("options") or patch.get("correct_index") is not None):
-        raise AppError(422, "validation_error", "Please correct the highlighted fields.", fields={"options": "Repeat the Sentence items have no options"})
+    if q.kind in (SectionKind.REPEAT_SENTENCE, SectionKind.WRITING) and (patch.get("options") or patch.get("correct_index") is not None):
+        raise AppError(422, "validation_error", "Please correct the highlighted fields.", fields={"options": "This kind of question has no options"})
     for k, v in patch.items():
         if k in ("options", "correct_index", "explanation", "topic", "skill") or v is not None:
             setattr(q, k, v.strip() if isinstance(v, str) and k == "text" else v)
@@ -566,7 +586,7 @@ def add_question(db: Session, user: User, a: Assessment, data: QuestionCreate, r
     sec = _section_for(db, a, data.section)
     q = AssessmentQuestion(assessment_id=a.id, section_id=sec.id, kind=data.section, position=_next_position(db, sec), source=QuestionSource.MANUAL, text=data.text.strip(),
                            options=data.options, correct_index=data.correct_index, explanation=data.explanation, difficulty=data.difficulty,
-                           topic=data.topic, skill=data.skill, marks=data.marks, edited=False)
+                           topic=data.topic, skill=data.skill, marks=data.marks, edited=False, q_type=data.q_type)
     _validate_final(q)
     db.add(q)
     _touch(a)
@@ -667,6 +687,13 @@ def regenerate_question(db: Session, user: User, a: Assessment, qid: int, reques
         b = pick[0]
         q.text, q.options, q.correct_index, q.explanation, q.difficulty, q.topic = b.text, list(b.options), b.correct_index, b.explanation, b.difficulty, b.topic
         q.bank_question_id, q.source = b.id, QuestionSource.BANK
+    elif q.kind == SectionKind.WRITING:
+        taken = {x.text for x in _questions(db, a)}
+        options = [(k, t) for k, t in [(k, t) for k, pool in (("essay", writing_topics.ESSAY_TOPICS), ("email", writing_topics.EMAIL_TOPICS)) for t in pool] if t not in taken]
+        if not options:
+            raise AppError(409, "no_replacement", "Every curated topic is already used. Write one manually.")
+        wkind, prompt = options[(a.id + q.id) % len(options)]
+        q.text, q.q_type, q.topic, q.source = prompt, wkind, "Email writing" if wkind == "email" else "Essay writing", QuestionSource.TEMPLATE
     else:
         provider = _provider()
         gi = _generation_input(db, app, difficulty=diff, count=1, avoid=avoid, focus=q.skill if q.kind == SectionKind.MCQ else None)

@@ -172,9 +172,15 @@ class AssessmentConfig(BaseModel):
     rs_max_replays: int = Field(default=1, ge=0, le=3)
     rs_max_attempts: int = Field(default=1, ge=1, le=3)
     rs_record_seconds: int = Field(default=20, ge=5, le=60)
+    writing_count: int = Field(default=1, ge=0, le=3)  # essay / email questions (0 = no Writing section)
+    writing_marks: int = Field(default=10, ge=1, le=10)
+    writing_min_words: int = Field(default=50, ge=10, le=300)
+    writing_max_words: int = Field(default=100, ge=20, le=500)
 
     @model_validator(mode="after")
     def _source(self):
+        if self.writing_max_words <= self.writing_min_words:
+            raise ValueError("The most words allowed must be more than the fewest words.")
         ids = list(dict.fromkeys(self.mcq_question_ids))
         if self.question_source == "resume" and ids:
             raise ValueError("Questions can only be picked from the bank when the source is the bank or hybrid.")
@@ -214,6 +220,7 @@ class QuestionCreate(OptionsMixin):
     topic: str | None = Field(default=None, max_length=100)
     skill: str | None = Field(default=None, max_length=100)
     marks: int = Field(default=1, ge=1, le=10)
+    q_type: Literal["essay", "email"] | None = None  # Writing questions only
 
     @field_validator("options", mode="before")
     @classmethod
@@ -222,7 +229,11 @@ class QuestionCreate(OptionsMixin):
 
     @model_validator(mode="after")
     def _kind_rules(self):
-        if self.section == SectionKind.REPEAT_SENTENCE:
+        if self.section == SectionKind.WRITING:
+            if self.options or self.correct_index is not None:
+                raise ValueError("Writing questions have a topic only, no options")
+            self.q_type = self.q_type or "essay"
+        elif self.section == SectionKind.REPEAT_SENTENCE:
             if self.options or self.correct_index is not None:
                 raise ValueError("Repeat the Sentence questions have a sentence only, no options")
         else:
@@ -240,6 +251,7 @@ class QuestionUpdate(OptionsMixin):
     topic: str | None = Field(default=None, max_length=100)
     skill: str | None = Field(default=None, max_length=100)
     marks: int | None = Field(default=None, ge=1, le=10)
+    q_type: Literal["essay", "email"] | None = None
 
     @field_validator("options", mode="before")
     @classmethod

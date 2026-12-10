@@ -51,7 +51,7 @@ from app.models import (
 from app.models.base import utcnow
 from app.schemas.evaluation import (
     CommentOut, EvaluationDetail, EvaluationListItem, ItemGroup, ItemOut, MyResult, MySection, OverrideOut,
-    RecordingRef, SectionScore, SpeechView,
+    RecordingRef, SectionScore, SpeechView, WritingView,
 )
 from app.services import access, application_service, audit_service, email_service, notification_service, speech_scoring, storage_service
 from app.speech import SpeechProviderError, get_speech_provider, speech_status
@@ -109,7 +109,7 @@ def _summary(ev: EvaluationResult, sections: list[SectionScore], duration: int) 
     if ev.time_taken_seconds is not None:
         parts.append(f"Time used: {ev.time_taken_seconds // 60} of {duration} minutes.")
     if unresolved:
-        parts.append(f"{unresolved} item(s) are not scored yet and need a reviewer (speech could not be scored with enough confidence); the total is incomplete.")
+        parts.append(f"{unresolved} item(s) are not scored yet and need a reviewer (written answers, and speech that could not be scored with enough confidence); the total is incomplete.")
     parts.append("Automatic summary from fixed rules, not written by AI. It is one input for people to weigh, not a decision.")
     return " ".join(parts)
 
@@ -156,6 +156,18 @@ def evaluate_attempt(db: Session, att: TestAttempt, sch: AssessmentSchedule) -> 
                 ok = None if sel is None else sel == q["correct_index"]
                 marks = float(q["marks"]) if ok else 0.0
                 db.add(EvaluationItem(**base, selected_index=sel, is_correct=ok, unanswered=sel is None, auto_marks=marks, final_marks=marks))
+            elif s["kind"] == "writing":
+                a = answers.get(q["question_id"])
+                written = (a.text_answer or "").strip() if a else ""
+                if not written:
+                    db.add(EvaluationItem(**base, unanswered=True, auto_marks=0.0, final_marks=0.0, review_note="Nothing was written."))
+                else:
+                    ws = snap.get("writing_settings") or {}
+                    mn, mx = int(ws.get("min_words") or 50), int(ws.get("max_words") or 100)
+                    words = len(written.split())
+                    short = f" It is under the {mn}-word minimum." if words < mn else ""
+                    db.add(EvaluationItem(**base, needs_review=True, review_note=f"Written answer of {words} words.{short} Read it and enter a score.",
+                                          details={"writing": {"text": written, "words": words, "min_words": mn, "max_words": mx}}))
             elif q["question_id"] in finals:
                 db.add(EvaluationItem(**base, stt_status=SttStatus.PENDING, needs_review=True, review_note="Speech has not been processed yet."))
             else:
@@ -370,7 +382,7 @@ def _list_item(db: Session, ev: EvaluationResult, app: JobApplication, opening: 
 
 def blockers(db: Session, ev: EvaluationResult) -> list[str]:
     n = _unresolved(_items(db, ev))
-    return [f"{n} speaking item(s) still need a score: listen to the recording, then confirm the suggestion or enter a score."] if n else []
+    return [f"{n} item(s) still need a score: read the written answer or listen to the recording, then confirm the suggestion or enter a score."] if n else []
 
 
 def detail(db: Session, user: User, ev: EvaluationResult) -> EvaluationDetail:
@@ -390,12 +402,14 @@ def detail(db: Session, user: User, ev: EvaluationResult) -> EvaluationDetail:
         q = qmap[i.question_id]
         opts = q.get("options") if i.section in MCQ_KINDS else None
         sp = (i.details or {}).get("speech")
+        wr = (i.details or {}).get("writing")
         groups.setdefault(i.section, []).append(ItemOut(
             id=i.id, question_id=i.question_id, section=i.section, position=i.position, text=q["text"], options=opts, selected_index=i.selected_index,
             selected_text=opts[i.selected_index] if opts and i.selected_index is not None else None, correct_index=q.get("correct_index") if opts else None,
             correct_text=opts[q["correct_index"]] if opts else None, is_correct=i.is_correct, unanswered=i.unanswered, max_marks=i.max_marks, auto_marks=i.auto_marks,
             final_marks=i.final_marks, overridden=i.overridden, needs_review=i.needs_review, review_note=i.review_note, stt_status=i.stt_status,
             speech=SpeechView(**sp) if sp else None, recordings=[RecordingRef(id=r.id, attempt_no=r.attempt_no, is_final=r.is_final) for r in recs.get(i.question_id, [])],
+            writing=WritingView(**wr) if wr else None, q_type=q.get("q_type"),
         ))
     pos = {i.id: i for i in items}
     overrides = [OverrideOut(id=o.id, item_id=o.item_id, question_position=pos[o.item_id].position, section=pos[o.item_id].section, original_marks=o.original_marks,

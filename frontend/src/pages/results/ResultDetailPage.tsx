@@ -61,6 +61,12 @@ function ItemCard({ item, canEdit, evalId, onOverride }: { item: EvalItem; canEd
         <div className="mt-2 space-y-2">
           {item.needs_review && item.review_note && <Alert kind="warning">{item.review_note}</Alert>}
           {!item.needs_review && item.review_note && <p className="text-xs text-slate-500">{item.review_note}</p>}
+          {item.writing && (
+            <div className="rounded-md bg-slate-50 p-3" data-testid="written-answer">
+              <p className="mb-1 flex flex-wrap items-center gap-2 text-xs"><Badge tone="blue">{item.q_type === "email" ? "Email" : "Essay"}</Badge><Badge tone={item.writing.words < item.writing.min_words ? "amber" : "green"}>{item.writing.words} words (allowed {item.writing.min_words} to {item.writing.max_words})</Badge></p>
+              <p className="whitespace-pre-wrap text-slate-800">{item.writing.text}</p>
+            </div>
+          )}
           {sp && (
             <div className="rounded-md bg-slate-50 p-2">
               <p><span className="text-slate-500">Expected:</span> {sp.expected}</p>
@@ -143,7 +149,7 @@ export default function ResultDetailPage() {
         <table className="mt-3 w-full max-w-lg text-sm"><tbody>
           {e.sections.map((s) => (
             <tr key={s.kind} className="border-b border-slate-100"><td className="py-1.5">{s.title}</td><td className="py-1.5 tabular-nums">{s.obtained} / {s.total}</td>
-              <td className="py-1.5 text-xs text-slate-500">{s.kind === "repeat_sentence" ? (s.unresolved ? `${s.unresolved} to score` : "") : `${s.correct} correct · ${s.incorrect} wrong · ${s.unanswered} blank`}</td></tr>
+              <td className="py-1.5 text-xs text-slate-500">{s.kind === "repeat_sentence" || s.kind === "writing" ? (s.unresolved ? `${s.unresolved} to score` : "") : `${s.correct} correct · ${s.incorrect} wrong · ${s.unanswered} blank`}</td></tr>
           ))}
         </tbody></table>
         <p className="mt-3 text-xs text-slate-500">Test taken {formatDateTime(e.test_date)} · time used {e.time_taken_seconds != null ? `${Math.floor(e.time_taken_seconds / 60)} of ${e.duration_minutes} min` : "n/a"} · {e.candidate_email}</p>

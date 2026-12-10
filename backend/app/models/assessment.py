@@ -25,6 +25,7 @@ class SectionKind(str, enum.Enum):
     MCQ = "mcq"
     APTITUDE = "aptitude"
     REPEAT_SENTENCE = "repeat_sentence"
+    WRITING = "writing"  # an essay or an email on a given topic, scored by a person
 
 
 class QuestionStatus(str, enum.Enum):
