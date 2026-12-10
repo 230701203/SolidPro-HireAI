@@ -73,6 +73,8 @@ class Settings(BaseSettings):
     review_reminder_every_hours: int = 24  # at most one reminder per person in this period
     submit_grace_seconds: int = 20  # tolerated lag between the deadline and the final autosave / upload
     max_recording_mb: int = 8
+    max_snapshot_kb: int = 400
+    max_snapshots_per_attempt: int = 60
 
     company_email_domains: str = ""
     admin_email: str = ""

@@ -7,7 +7,7 @@ from app.api.dependencies.auth import CurrentUser, DbSession
 from app.core.rate_limit import rate_limit
 from app.schemas.common import Page, make_page
 from app.schemas.scheduling import (
-    CancelRequest, RecordingOut, RedoRequest, RescheduleDecision, ScheduleCreate, ScheduleDetail, ScheduleListItem, ScheduleUpdate,
+    CancelRequest, RecordingOut, RedoRequest, RescheduleDecision, ScheduleCreate, ScheduleDetail, ScheduleListItem, ScheduleUpdate, SnapshotOut,
 )
 from app.services import attempt_service as attempts
 from app.services import scheduling_service as svc
@@ -67,5 +67,18 @@ def recordings(schedule_id: int, user: CurrentUser, db: DbSession):
 def recording_file(recording_id: int, request: Request, user: CurrentUser, db: DbSession):
     """Authorised playback. Access is re-checked and audited on every request; the storage path is never exposed."""
     path, mime = attempts.recording_file(db, user, recording_id, request)
+    return FileResponse(path, media_type=mime, content_disposition_type="inline",
+                        headers={"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox", "Cache-Control": "private, no-store"})
+
+
+@router.get("/schedules/{schedule_id}/snapshots", response_model=list[SnapshotOut])
+def snapshots(schedule_id: int, request: Request, user: CurrentUser, db: DbSession):
+    return attempts.list_snapshots(db, user, schedule_id, request)
+
+
+@router.get("/snapshots/{snapshot_id}/file")
+def snapshot_file(snapshot_id: int, user: CurrentUser, db: DbSession):
+    """Authorised viewing of one camera picture. Access is re-checked on every request; the storage path is never exposed."""
+    path, mime = attempts.snapshot_file(db, user, snapshot_id)
     return FileResponse(path, media_type=mime, content_disposition_type="inline",
                         headers={"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox", "Cache-Control": "private, no-store"})

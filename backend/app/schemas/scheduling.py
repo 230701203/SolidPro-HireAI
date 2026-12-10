@@ -305,6 +305,13 @@ class EventsIn(BaseModel):
     events: list[ClientEvent] = Field(min_length=1, max_length=50)
 
 
+class SnapshotOut(BaseModel):
+    id: int
+    reason: str
+    size_bytes: int
+    created_at: datetime
+
+
 class RecordingOut(BaseModel):
     id: int
     question_id: int

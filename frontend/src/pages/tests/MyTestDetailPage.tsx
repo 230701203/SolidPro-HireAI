@@ -110,7 +110,7 @@ export default function MyTestDetailPage() {
               <h2 className="text-sm font-semibold text-slate-900">1. Agree to the instructions</h2>
               <label className="mt-2 flex items-start gap-2 text-sm text-slate-700">
                 <input type="checkbox" className="mt-0.5 size-4" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-                <span>I have read and agree to the instructions above. I understand the test is timed, my answers{t.has_repeat_sentence ? " and spoken recordings" : ""} are stored for assessment, and my camera must stay on.</span>
+                <span>I have read and agree to the instructions above. I understand the test is timed, my answers{t.has_repeat_sentence ? " and spoken recordings" : ""} are stored for assessment, still pictures from my camera are taken during the test and shown to the reviewers, and my camera must stay on.</span>
               </label>
             </div>
             <div>
@@ -124,7 +124,7 @@ export default function MyTestDetailPage() {
                       ? <Alert kind="warning"><span role="alert">{faceWarning} You cannot start the test until your face is clearly visible.</span></Alert>
                       : face.status === "starting"
                         ? <p className="text-slate-600" role="status">Checking that your face is visible…</p>
-                        : <p className="font-medium text-emerald-700" role="status">Your camera is on and your face is visible. Keep it visible and your surroundings well lit during the test. This check runs on your device; nothing from this check is saved or sent.</p>}
+                        : <p className="font-medium text-emerald-700" role="status">Your camera is on and your face is visible. Keep it visible and your surroundings well lit during the test. This check runs on your device. Once the test starts, still pictures from your camera are saved for the reviewers (no video).</p>}
                   {camera.status === "denied" && <p className="text-red-700" role="alert">Camera access was blocked. Allow the camera in your browser's address bar, then try again.</p>}
                   {camera.status === "unsupported" && <p className="text-red-700" role="alert">This browser cannot use a camera. Please use a current version of Chrome, Edge or Safari.</p>}
                   {camera.status === "lost" && <p className="text-red-700" role="alert">Your camera was turned off or disconnected. Turn it on again to continue.</p>}
