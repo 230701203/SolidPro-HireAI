@@ -166,7 +166,7 @@ export default function AssessmentDetailPage() {
 
   return (
     <>
-      <PageHeader title={d.title} description={`${d.candidate_name} · ${d.opening_title}`} actions={<Link to="/assessments" className="text-sm text-brand-700 hover:underline">← All assessments</Link>} />
+      <PageHeader title={d.title} description={`Assigned to ${d.candidate_name} · for ${d.opening_title}`} actions={<Link to="/assessments" className="text-sm text-brand-700 hover:underline">← All assessments</Link>} />
       <div className="mb-4 space-y-2">
         {d.ai.is_mock && <Alert kind="warning"><strong>MOCK mode.</strong> Questions come from a small curated pool or are placeholders. Set <code>AI_PROVIDER=gemini</code> (or anthropic) for job- and resume-specific questions.</Alert>}
         {d.generation_notes.filter((n) => !n.startsWith("MOCK")).map((n) => <Alert key={n} kind="info">{n}</Alert>)}
@@ -174,9 +174,10 @@ export default function AssessmentDetailPage() {
       </div>
 
       <Card className="mb-6 p-5">
+        <p className="mb-3 text-sm text-slate-700" data-testid="assigned-to">This assessment is <strong>assigned to {d.candidate_name}</strong>, for the <strong>{d.opening_title}</strong> opening. Nobody else can take it.</p>
         <div className="flex flex-wrap items-center gap-3">
           <AssessmentStatusBadge status={d.status} version={d.latest_version} unapproved={d.has_unapproved_changes} />
-          {d.published_version && <Badge tone="blue">Published v{d.published_version}</Badge>}
+          {d.published_version && <Badge tone="blue">Published: version {d.published_version}</Badge>}
           <span className="text-sm text-slate-600">{d.total_marks} marks · {d.duration_minutes} min · {d.counts.approved} approved, {d.counts.pending} to review, {d.counts.rejected} rejected</span>
         </div>
         {d.has_unapproved_changes && <p className="mt-2 text-sm text-amber-800">You changed this assessment after version {d.latest_version} was approved. The approved version is unchanged and stays in use until you approve the new one.</p>}
