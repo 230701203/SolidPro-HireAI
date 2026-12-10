@@ -28,6 +28,7 @@ function QuestionCard({ q, d, busy, onApprove, onReject, onEdit, onRegenerate, o
   q: AQuestion; d: AssessmentDetail; busy: boolean; onApprove: () => void; onReject: () => void; onEdit: () => void; onRegenerate: () => void; onDelete: () => void;
 }) {
   const rs = q.section === "repeat_sentence";
+  const wr = q.section === "writing";
   const canSpeak = typeof window !== "undefined" && "speechSynthesis" in window;
   return (
     <li className={`rounded-lg border p-4 ${q.status === "rejected" ? "border-slate-200 bg-slate-50 opacity-75" : "border-slate-200 bg-white"}`}>
@@ -35,12 +36,13 @@ function QuestionCard({ q, d, busy, onApprove, onReject, onEdit, onRegenerate, o
         <span className="font-medium text-slate-500">#{q.position}</span>
         <Badge tone={STATUS_TONE[q.status]}>{q.status === "pending" ? "Needs review" : q.status === "approved" ? "Approved" : "Rejected"}</Badge>
         <Badge>{SOURCE_LABEL[q.source]}</Badge><Badge>{q.difficulty}</Badge>
-        {q.topic && !rs && <Badge>{q.topic}</Badge>}{q.skill && <Badge tone="blue">{q.skill}</Badge>}
+        {q.topic && !rs && !wr && <Badge>{q.topic}</Badge>}{q.skill && <Badge tone="blue">{q.skill}</Badge>}
         <span className="text-slate-500">{q.marks} mark{q.marks === 1 ? "" : "s"}</span>
         {q.edited && <span className="text-slate-500">edited</span>}
       </div>
       {q.is_placeholder && <div className="mb-2"><Alert kind="warning">Placeholder. Rewrite this question (Edit) or delete it. It cannot be approved as it is.</Alert></div>}
       <p className="text-sm text-slate-900">{rs ? <><span className="text-xs uppercase tracking-wide text-slate-500">Expected sentence: </span>{q.text}</> : q.text}</p>
+      {q.section === "writing" && <p className="mt-2 text-xs text-slate-500">{q.q_type === "email" ? "Email" : "Essay"} · the applicant types {String(d.config.writing_min_words ?? 50)} to {String(d.config.writing_max_words ?? 100)} words · a reviewer reads it and gives the marks</p>}
       {rs && (
         <div className="mt-2 flex items-center gap-3 text-xs text-slate-500">
           {canSpeak && <Button size="sm" variant="secondary" onClick={() => speak(q.text)}><Volume2 className="size-4" /> Preview audio</Button>}

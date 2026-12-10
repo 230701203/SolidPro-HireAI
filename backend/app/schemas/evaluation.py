@@ -60,6 +60,13 @@ class RecordingRef(BaseModel):
     is_final: bool
 
 
+class WritingView(BaseModel):
+    text: str
+    words: int
+    min_words: int
+    max_words: int
+
+
 class ItemOut(BaseModel):
     id: int
     question_id: int
@@ -82,6 +89,8 @@ class ItemOut(BaseModel):
     stt_status: SttStatus
     speech: SpeechView | None
     recordings: list[RecordingRef]
+    writing: WritingView | None = None
+    q_type: str | None = None
 
 
 class ItemGroup(BaseModel):

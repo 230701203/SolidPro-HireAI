@@ -23,7 +23,7 @@ function GenerateDialog({ applicationId, onClose }: { applicationId: number; onC
   const [mode, setMode] = useState<SourceMode>("resume");
   const [difficulty, setDifficulty] = useState<Difficulty>("medium");
   const [duration, setDuration] = useState(45);
-  const [counts, setCounts] = useState({ mcq_count: 10, aptitude_count: 6, rs_count: 5 });
+  const [counts, setCounts] = useState({ mcq_count: 10, aptitude_count: 6, rs_count: 5, writing_count: 1 });
   const [picked, setPicked] = useState<BankPick[]>([]); // chosen by hand, in the order chosen
   const [search, setSearch] = useState("");
   const [pickPage, setPickPage] = useState(1);
@@ -124,6 +124,7 @@ function GenerateDialog({ applicationId, onClose }: { applicationId: number; onC
               {mode === "hybrid" && <div className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700" role="status"><strong>{picked.length}</strong> picked from the bank first, then <strong>{toGenerate}</strong> generated from the resume to fill the remaining {toGenerate === 1 ? "place" : "places"}.</div>}
               <NumberField id="g-apt" label="Aptitude questions" value={counts.aptitude_count} onChange={setCount("aptitude_count")} min={1} max={30} unit={["question", "questions"]} />
               <NumberField id="g-rs" label="Repeat the Sentence items" value={counts.rs_count} onChange={setCount("rs_count")} min={1} max={15} unit={["item", "items"]} />
+              <NumberField id="g-wr" label="Writing tasks (essay or email, 50 to 100 words)" value={counts.writing_count} onChange={setCount("writing_count")} min={0} max={3} unit={["task", "tasks"]} />
             </div>
           </>
         )}

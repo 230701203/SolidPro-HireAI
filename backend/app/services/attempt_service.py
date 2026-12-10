@@ -69,6 +69,11 @@ def _rs_settings(snap: dict) -> dict:
     return cfg
 
 
+def _writing_settings(snap: dict) -> dict:
+    ws = snap.get("writing_settings") or {}
+    return {"min_words": int(ws.get("min_words") or 50), "max_words": int(ws.get("max_words") or 100)}
+
+
 def _questions_by_id(snap: dict) -> dict[int, tuple[str, dict]]:
     return {q["question_id"]: (s["kind"], q) for s in snap["sections"] for q in s["questions"]}
 
@@ -192,7 +197,11 @@ def attempt_out(db: Session, att: TestAttempt, sch: AssessmentSchedule, *, inclu
         for i, item in enumerate(sec["questions"]):
             kind, q = qmap[item["question_id"]]
             ans = answers.get(q["question_id"])
-            if kind in MCQ_KINDS:
+            if kind == "writing":
+                ws = _writing_settings(snap)
+                out_q.append(TakeQuestion(id=q["question_id"], section=kind, position=i + 1, text=q["text"], options=None, marks=q["marks"], q_type=q.get("q_type") or "essay",
+                                          text_answer=ans.text_answer if ans else None, min_words=ws["min_words"], max_words=ws["max_words"], marked=bool(ans and ans.marked_for_review)))
+            elif kind in MCQ_KINDS:
                 opts = [TakeOption(id=j, text=q["options"][j]) for j in item["option_order"]]
                 out_q.append(TakeQuestion(id=q["question_id"], section=kind, position=i + 1, text=q["text"], options=opts, marks=q["marks"],
                                           selected=ans.selected_index if ans else None, marked=bool(ans and ans.marked_for_review)))
@@ -218,24 +227,34 @@ def get_attempt(db: Session, user: User, attempt_id: int) -> AttemptOut:
 def save_answers(db: Session, user: User, attempt_id: int, data: AnswersIn, session_id: str | None) -> AnswersSaved:
     att, sch = _load(db, user, attempt_id)
     _writable(db, att, sch, session_id)
-    qmap = _questions_by_id(_snapshot(db, sch))
+    snap = _snapshot(db, sch)
+    qmap = _questions_by_id(snap)
     saved = 0
     for item in data.answers:
         entry = qmap.get(item.question_id)
         if entry is None:
             raise AppError(422, "unknown_question", "One of the answers refers to a question that is not part of this test.")
         kind, q = entry
-        if kind not in MCQ_KINDS:
+        text_answer: str | None = None
+        if kind == "writing":
+            if item.selected_index is not None:
+                raise AppError(422, "bad_answer", "This question is answered by writing, not by choosing an option.")
+            text_answer = item.text if item.text and item.text.strip() else None
+            if text_answer is not None:
+                limit = _writing_settings(snap)["max_words"]
+                if len(text_answer.split()) > limit:
+                    raise AppError(422, "too_many_words", f"Please keep your answer to {limit} words or fewer.", fields={"text": f"At most {limit} words"})
+        elif kind not in MCQ_KINDS:
             if item.selected_index is not None:
                 raise AppError(422, "bad_answer", "This question is answered by speaking, not by choosing an option.")
         elif item.selected_index is not None and not 0 <= item.selected_index < len(q["options"]):
             raise AppError(422, "bad_answer", "That answer option does not exist.")
         row = db.scalar(select(AttemptAnswer).where(AttemptAnswer.attempt_id == att.id, AttemptAnswer.question_id == item.question_id).with_for_update())
         if row is None:
-            db.add(AttemptAnswer(attempt_id=att.id, question_id=item.question_id, selected_index=item.selected_index, marked_for_review=item.marked_for_review, seq=item.seq))
+            db.add(AttemptAnswer(attempt_id=att.id, question_id=item.question_id, selected_index=item.selected_index, text_answer=text_answer, marked_for_review=item.marked_for_review, seq=item.seq))
             saved += 1
         elif item.seq >= row.seq:  # a late, out-of-order request must never overwrite a newer answer
-            row.selected_index, row.marked_for_review, row.seq = item.selected_index, item.marked_for_review, item.seq
+            row.selected_index, row.text_answer, row.marked_for_review, row.seq = item.selected_index, text_answer, item.marked_for_review, item.seq
             saved += 1
     db.commit()
     return AnswersSaved(saved=saved, server_now=utcnow(), deadline_at=att.deadline_at)

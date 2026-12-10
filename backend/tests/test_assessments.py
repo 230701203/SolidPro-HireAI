@@ -70,12 +70,12 @@ def test_generation_needs_an_application_approved_for_assessment(admin):
 
 def test_exactly_three_sections_mock_labelled_everything_pending(case):
     _, _, _, d = case
-    assert [s["kind"] for s in d["sections"]] == ["mcq", "aptitude", "repeat_sentence"]  # no coding section
-    assert [len(s["questions"]) for s in d["sections"]] == [3, 3, 2]
+    assert [s["kind"] for s in d["sections"]] == ["mcq", "aptitude", "repeat_sentence", "writing"]  # no coding section
+    assert [len(s["questions"]) for s in d["sections"]] == [3, 3, 2, 1]
     assert d["ai"]["is_mock"] is True and "MOCK" in d["generation_notes"][0]
     assert {q["status"] for q in questions(d)} == {"pending"} and d["status"] == "draft"
     assert {q["source"] for q in questions(d, "aptitude")} == {"bank"}
-    assert d["counts"] == {"total": 8, "approved": 0, "pending": 8, "rejected": 0}
+    assert d["counts"] == {"total": 9, "approved": 0, "pending": 9, "rejected": 0}
     assert d["blockers"] and d["latest_version"] is None and d["has_unapproved_changes"] is False
 
 
@@ -166,17 +166,17 @@ def test_full_review_then_approval_creates_a_hashed_version(admin, case):
     _, _, _, d = case
     assert admin.post(f"/api/assessments/{d['id']}/approve", json={}).status_code == 409  # pending questions block it
     d = ready(admin, d)
-    assert d["blockers"] == [] and d["counts"]["approved"] == 8
+    assert d["blockers"] == [] and d["counts"]["approved"] == 9
     r = admin.post(f"/api/assessments/{d['id']}/approve", json={"note": "Looks right"})
     assert r.status_code == 200, r.text
     d = r.json()
     assert d["status"] == "approved" and d["latest_version"] == 1 and d["has_unapproved_changes"] is False
     v = d["versions"][0]
-    assert v["approved_by_name"] and len(v["content_hash"]) == 64 and v["total_marks"] == 3 + 3 + 4
+    assert v["approved_by_name"] and len(v["content_hash"]) == 64 and v["total_marks"] == 3 + 3 + 4 + 10
     ap = d["approvals"][0]
-    assert ap["version"] == 1 and ap["note"] == "Looks right" and len(ap["question_ids"]) == 8 and ap["changes"]["first_version"] is True
+    assert ap["version"] == 1 and ap["note"] == "Looks right" and len(ap["question_ids"]) == 9 and ap["changes"]["first_version"] is True
     full = admin.get(f"/api/assessments/{d['id']}/versions/1").json()
-    assert full["integrity_ok"] is True and [s["kind"] for s in full["snapshot"]["sections"]] == ["mcq", "aptitude", "repeat_sentence"]
+    assert full["integrity_ok"] is True and [s["kind"] for s in full["snapshot"]["sections"]] == ["mcq", "aptitude", "repeat_sentence", "writing"]
     assert full["snapshot"]["generated_with"]["is_mock"] is True
 
 
