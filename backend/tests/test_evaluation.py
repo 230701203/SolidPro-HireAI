@@ -311,7 +311,7 @@ def test_release_flow_applicant_sees_only_released_scores(admin, case):
     assert mine.status_code == 200
     body = mine.json()
     blob = json.dumps(body)
-    assert body["feedback"] == "Good effort. Work on speaking pace." and body["total_obtained"] > 0 and {x["kind"] for x in body["sections"]} == {"mcq", "aptitude", "repeat_sentence"}
+    assert body["feedback"] == "Good effort. Work on speaking pace." and body["total_obtained"] > 0 and {x["kind"] for x in body["sections"]} == {"mcq", "aptitude", "repeat_sentence", "writing"}
     for secret in ("INTERNAL-NOTE-XYZ", "correct_index", "correct_text", "explanation", "recognized", "overrides", "comments", "candidate_email"):
         assert secret not in blob
     assert any(n["type"] == "result_released" for n in ap.get("/api/notifications").json()["items"])

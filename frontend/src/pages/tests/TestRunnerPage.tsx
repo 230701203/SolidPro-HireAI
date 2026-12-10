@@ -10,6 +10,8 @@ import { stopCamera, useCamera } from "@/proctoring/camera";
 import { useSnapshots } from "@/proctoring/useSnapshots";
 import { FACE_WARNINGS, type FaceEventKind, type FaceState } from "@/proctoring/faceMonitor";
 import { micProblem, recorderType, speak } from "@/utils/speech";
+import WritingQuestion from "@/components/WritingQuestion";
+import { countWords } from "@/utils/words";
 import { sessionKey } from "./MyTestDetailPage";
 import type { TakeAttempt, TakeQuestion } from "@/types";
 
@@ -25,7 +27,7 @@ import type { TakeAttempt, TakeQuestion } from "@/types";
  *   comes back and report it. Reports are for reviewers' context ONLY: nothing here ends the test or fails anyone.
  */
 
-type Answer = { selected: number | null; marked: boolean; seq: number };
+type Answer = { selected: number | null; marked: boolean; seq: number; text?: string | null };
 type ClientEventKind = "tab_hidden" | "tab_visible" | "copy" | "paste" | "offline" | "online" | "mic_denied" | "recording_failed" | "camera_on" | "camera_off" | "camera_denied" | FaceEventKind;
 
 function fmt(ms: number) {
@@ -205,7 +207,7 @@ export default function TestRunnerPage() {
     if (data.status === "submitted") { setClosed("submitted"); return; }
     const qs = data.sections.flatMap((s) => s.questions);
     setQuestions(qs);
-    setAnswers(Object.fromEntries(qs.filter((q) => q.options).map((q) => [q.id, { selected: q.selected, marked: q.marked, seq: 0 }])));
+    setAnswers(Object.fromEntries(qs.filter((q) => q.options || q.section === "writing").map((q) => [q.id, { selected: q.selected, marked: q.marked, seq: 0, text: q.text_answer ?? null }])));
     setOffset(new Date(data.server_now).getTime() - Date.now());
     setLeftCount(data.tab_switches ?? 0);
   }, [data]);
@@ -219,7 +221,7 @@ export default function TestRunnerPage() {
   const flush = useCallback(async () => {
     if (dirty.current.size === 0 || closed) return true;
     const ids = [...dirty.current];
-    const body = { answers: ids.map((qid) => ({ question_id: qid, selected_index: answers[qid]?.selected ?? null, marked_for_review: answers[qid]?.marked ?? false, seq: answers[qid]?.seq ?? 0 })) };
+    const body = { answers: ids.map((qid) => ({ question_id: qid, selected_index: answers[qid]?.selected ?? null, text: answers[qid]?.text ?? null, marked_for_review: answers[qid]?.marked ?? false, seq: answers[qid]?.seq ?? 0 })) };
     try {
       await api.put(`/attempts/${id}/answers`, body, { headers });
       ids.forEach((qid) => { if ((answers[qid]?.seq ?? 0) === body.answers.find((a) => a.question_id === qid)?.seq) dirty.current.delete(qid); });
@@ -294,7 +296,12 @@ export default function TestRunnerPage() {
 
   const select = (q: TakeQuestion, optionId: number | null, marked?: boolean) => {
     seq.current += 1;
-    setAnswers((a) => ({ ...a, [q.id]: { selected: optionId === undefined ? a[q.id]?.selected ?? null : optionId, marked: marked ?? a[q.id]?.marked ?? false, seq: seq.current } }));
+    setAnswers((a) => ({ ...a, [q.id]: { selected: optionId === undefined ? a[q.id]?.selected ?? null : optionId, marked: marked ?? a[q.id]?.marked ?? false, seq: seq.current, text: a[q.id]?.text ?? null } }));
+    dirty.current.add(q.id);
+  };
+  const write = (q: TakeQuestion, text: string) => {
+    seq.current += 1;
+    setAnswers((a) => ({ ...a, [q.id]: { selected: null, marked: a[q.id]?.marked ?? false, seq: seq.current, text } }));
     dirty.current.add(q.id);
   };
   const patchQuestion = (qid: number, patch: Partial<TakeQuestion>) => setQuestions((qs) => qs && qs.map((q) => (q.id === qid ? { ...q, ...patch } : q)));
@@ -317,7 +324,13 @@ export default function TestRunnerPage() {
   const q = questions[index];
   const a = answers[q.id];
   const sectionTitle = data.sections.find((s) => s.kind === q.section)?.title ?? "";
-  const answered = questions.filter((x) => (x.options ? answers[x.id]?.selected != null : x.recordings_used > 0)).length;
+  const isDone = (x: TakeQuestion) => (x.section === "writing" ? countWords(answers[x.id]?.text ?? "") >= (x.min_words ?? 50) : x.options ? answers[x.id]?.selected != null : x.recordings_used > 0);
+  const answered = questions.filter(isDone).length;
+  // A written answer outside its word range blocks a manual submit. (When time runs out the test is submitted as it stands.)
+  const writingProblems = questions.filter((x) => x.section === "writing").flatMap((x) => {
+    const n = countWords(answers[x.id]?.text ?? "");
+    return n < (x.min_words ?? 50) ? [`Question ${x.position} of ${data.sections.find((s) => s.kind === "writing")?.title ?? "Writing"} has ${n} word${n === 1 ? "" : "s"}; it needs at least ${x.min_words ?? 50}.`] : [];
+  });
   const low = remaining < 5 * 60 * 1000;
   const cameraOn = camera.status === "on";
   const minutes = Math.round((deadline - new Date(data.started_at).getTime()) / 60000);
@@ -356,7 +369,9 @@ export default function TestRunnerPage() {
       <div className="mx-auto grid max-w-5xl gap-6 p-4 lg:grid-cols-[1fr_16rem]">
         <main className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{sectionTitle} · question {q.position} · {q.marks} mark{q.marks === 1 ? "" : "s"}</p>
-          {q.options ? (
+          {q.section === "writing" ? (
+            <WritingQuestion topic={q.text ?? ""} kind={q.q_type ?? null} value={a?.text ?? ""} min={q.min_words ?? 50} max={q.max_words ?? 100} onChange={(t) => write(q, t)} />
+          ) : q.options ? (
             <>
               <h2 className="mt-2 whitespace-pre-wrap text-lg text-slate-900">{q.text}</h2>
               <div role="radiogroup" aria-label="Answer options" className="mt-4 space-y-2">
@@ -384,7 +399,7 @@ export default function TestRunnerPage() {
           <h2 className="mb-2 text-sm font-semibold text-slate-900">Questions</h2>
           <div className="grid grid-cols-6 gap-1.5">
             {questions.map((x, i) => {
-              const done = x.options ? answers[x.id]?.selected != null : x.recordings_used > 0;
+              const done = isDone(x);
               const mk = answers[x.id]?.marked;
               return (
                 <button key={x.id} type="button" onClick={() => setIndex(i)} aria-label={`Question ${i + 1}: ${done ? "answered" : "not answered"}${mk ? ", marked for review" : ""}`} aria-current={i === index}
@@ -401,8 +416,9 @@ export default function TestRunnerPage() {
       </div>
       )}
       <Modal open={confirm} onClose={() => setConfirm(false)} title="Submit your test?"
-        footer={<><Button variant="secondary" onClick={() => setConfirm(false)}>Keep working</Button><Button loading={submitting} onClick={() => void submit()}>Submit now</Button></>}>
+        footer={<><Button variant="secondary" onClick={() => setConfirm(false)}>Keep working</Button><Button loading={submitting} disabled={writingProblems.length > 0} onClick={() => void submit()}>Submit now</Button></>}>
         <p className="text-sm text-slate-700">You answered {answered} of {questions.length} questions{questions.some((x) => answers[x.id]?.marked) ? " and some are marked for review" : ""}. You cannot change your answers after submitting.</p>
+        {writingProblems.length > 0 && <Alert kind="warning"><span role="alert">Finish your writing answer before submitting. {writingProblems.join(" ")}</span></Alert>}
       </Modal>
     </div>
   );

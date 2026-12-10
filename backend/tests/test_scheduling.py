@@ -716,3 +716,55 @@ def test_snapshot_count_and_size_are_capped(admin, monkeypatch):
     assert post(b"\xff\xd8\xff" + b"\x00" * 2000).status_code == 413
     assert post(JPEG).status_code == 201 and post(JPEG).status_code == 201
     assert post(JPEG).json()["error"]["code"] == "snapshot_limit"
+
+
+# ------------------------------------------------------------------ writing section
+
+def test_writing_section_is_generated_limited_saved_and_scored_by_a_person(case):
+    admin, ap, a, d, s = case
+    sec = [x for x in admin.get(f"/api/assessments/{d['id']}").json()["sections"] if x["kind"] == "writing"]
+    assert sec and sec[0]["title"] == "Writing" and sec[0]["questions"][0]["q_type"] in ("essay", "email")
+    att = accepted_start(ap, s)
+    w = qs(att, "writing")[0]
+    assert w["text"] and w["options"] is None and (w["min_words"], w["max_words"]) == (50, 100) and w["text_answer"] is None
+    url, h = f"/api/attempts/{att['id']}/answers", sess(att)
+    put = lambda text, seq, **kw: ap.put(url, headers=h, json={"answers": [{"question_id": w["id"], "text": text, "seq": seq, **kw}]})  # noqa: E731
+    over = put(" ".join(["word"] * 101), 1)
+    assert over.status_code == 422 and over.json()["error"]["code"] == "too_many_words"
+    assert put("x", 2, selected_index=0).status_code == 422  # a written question has no options
+    essay = " ".join(["word"] * 60)
+    assert put(essay, 3).status_code == 200
+    assert put("stale draft", 2).status_code == 200  # out of order: ignored
+    assert [x for x in qs(ap.get(f"/api/attempts/{att['id']}").json(), "writing")][0]["text_answer"] == essay
+    assert ap.post(f"/api/attempts/{att['id']}/submit", headers=h).status_code == 200
+    ev = admin.get(f"/api/evaluations/{admin.get(f'/api/schedules/{s['id']}').json()['evaluation_id']}").json()
+    item = [i for g in ev["groups"] if g["kind"] == "writing" for i in g["items"]][0]
+    assert item["writing"]["words"] == 60 and item["writing"]["text"] == essay and item["final_marks"] is None and item["needs_review"]
+    assert ev["blockers"]  # cannot be finalised until a person has scored it
+    r = admin.post(f"/api/evaluations/{ev['id']}/items/{item['id']}/override", json={"marks": 7, "reason": "Clear and well organised"})
+    assert r.status_code == 200
+    again = admin.get(f"/api/evaluations/{ev['id']}").json()
+    assert [i for g in again["groups"] if g["kind"] == "writing" for i in g["items"]][0]["final_marks"] == 7
+
+
+def test_an_empty_writing_answer_scores_zero_without_needing_review(case):
+    admin, ap, a, d, s = case
+    att = accepted_start(ap, s)
+    assert ap.post(f"/api/attempts/{att['id']}/submit", headers=sess(att)).status_code == 200
+    ev = admin.get(f"/api/evaluations/{admin.get(f'/api/schedules/{s['id']}').json()['evaluation_id']}").json()
+    item = [i for g in ev["groups"] if g["kind"] == "writing" for i in g["items"]][0]
+    assert item["unanswered"] and item["final_marks"] == 0 and not item["needs_review"]
+
+
+def test_writing_can_be_switched_off_and_added_by_hand(admin):
+    o, ap, a = approved_app(admin)
+    d = generate(admin, a["id"], writing_count=0)
+    assert not [x for x in admin.get(f"/api/assessments/{d['id']}").json()["sections"] if x["kind"] == "writing"]
+    bad = admin.post(f"/api/assessments/{d['id']}/questions", json={"section": "writing", "text": "Write about your best day at work.", "options": ["a", "b"], "correct_index": 0})
+    assert bad.status_code == 422
+    ok = admin.post(f"/api/assessments/{d['id']}/questions", json={"section": "writing", "text": "Write an email asking for feedback on your report.", "q_type": "email", "marks": 5})
+    assert ok.status_code == 201
+    w = [x for x in ok.json()["sections"] if x["kind"] == "writing"]
+    assert w and w[0]["questions"][0]["q_type"] == "email" and w[0]["questions"][0]["marks"] == 5
+    short = admin.post(f"/api/assessments/{d['id']}/questions", json={"section": "writing", "text": "Too short", "q_type": "essay"})
+    assert short.status_code == 422

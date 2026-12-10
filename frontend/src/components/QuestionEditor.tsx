@@ -6,31 +6,34 @@ import type { AQuestion, Difficulty, SectionKind } from "@/types";
 
 export interface QuestionDraft {
   section: SectionKind; text: string; options: string[]; correct_index: number; explanation: string;
-  difficulty: Difficulty; topic: string; skill: string; marks: number;
+  difficulty: Difficulty; topic: string; skill: string; marks: number; q_type?: "essay" | "email";
 }
 
 export function draftFrom(q: AQuestion): QuestionDraft {
   return {
     section: q.section, text: q.text, options: q.options ?? ["", "", "", ""], correct_index: q.correct_index ?? 0, explanation: q.explanation ?? "",
     difficulty: q.difficulty, topic: q.topic ?? "", skill: q.skill ?? "", marks: q.marks,
+    q_type: q.q_type === "email" ? "email" : "essay",
   };
 }
 
 export const emptyDraft = (section: SectionKind): QuestionDraft => ({
-  section, text: "", options: section === "repeat_sentence" ? [] : ["", "", "", ""], correct_index: 0, explanation: "",
-  difficulty: "medium", topic: "", skill: "", marks: section === "repeat_sentence" ? 2 : 1,
+  section, text: "", options: section === "repeat_sentence" || section === "writing" ? [] : ["", "", "", ""], correct_index: 0, explanation: "",
+  difficulty: "medium", topic: "", skill: "", marks: section === "repeat_sentence" ? 2 : section === "writing" ? 10 : 1, q_type: "essay",
 });
 
 /** Request body shared by create and update. Repeat the Sentence items carry no options. */
 export function toBody(d: QuestionDraft, creating: boolean) {
-  const rs = d.section === "repeat_sentence";
+  const rs = d.section === "repeat_sentence" || d.section === "writing";
   return {
     ...(creating ? { section: d.section } : {}), text: d.text.trim(), ...(rs ? {} : { options: d.options.map((o) => o.trim()), correct_index: d.correct_index }),
+    ...(d.section === "writing" ? { q_type: d.q_type ?? "essay" } : {}),
     explanation: d.explanation.trim() || null, difficulty: d.difficulty, topic: d.topic.trim() || null, skill: d.skill.trim() || null, marks: d.marks,
   };
 }
 
 export function validateDraft(d: QuestionDraft): string | null {
+  if (d.section === "writing") return d.text.trim().length >= 10 ? null : "Write the topic or instructions (at least 10 characters).";
   if (d.section === "repeat_sentence") {
     const n = d.text.trim().split(/\s+/).filter(Boolean).length;
     return n >= 5 && n <= 30 ? null : "The sentence should be 5 to 30 words.";
@@ -50,7 +53,8 @@ export default function QuestionEditor({ title, initial, saving, error, onSave, 
 }) {
   const [d, setD] = useState(initial);
   const set = <K extends keyof QuestionDraft>(k: K, v: QuestionDraft[K]) => setD((p) => ({ ...p, [k]: v }));
-  const rs = d.section === "repeat_sentence";
+  const wr = d.section === "writing";
+  const rs = d.section === "repeat_sentence" || wr;
   const problem = validateDraft(d);
   const setOpt = (i: number, v: string) => set("options", d.options.map((o, j) => (j === i ? v : o)));
   const removeOpt = (i: number) => {
@@ -64,7 +68,8 @@ export default function QuestionEditor({ title, initial, saving, error, onSave, 
       <div className="space-y-4">
         {error && <Alert kind="error">{error}</Alert>}
         {notice && <Alert kind="info">{notice}</Alert>}
-        <Field required label={rs ? "Sentence the applicant will hear and repeat" : "Question"} htmlFor="q-text"><Textarea id="q-text" rows={rs ? 2 : 3} maxLength={2000} value={d.text} onChange={(e) => set("text", e.target.value)} /></Field>
+        {wr && <Field label="Type of writing" htmlFor="q-wtype"><Select id="q-wtype" value={d.q_type ?? "essay"} onChange={(e) => set("q_type", e.target.value as "essay" | "email")}><option value="essay">Essay</option><option value="email">Email</option></Select></Field>}
+        <Field required label={wr ? "Topic or instructions the applicant will see" : rs ? "Sentence the applicant will hear and repeat" : "Question"} htmlFor="q-text"><Textarea id="q-text" rows={rs ? 2 : 3} maxLength={2000} value={d.text} onChange={(e) => set("text", e.target.value)} /></Field>
         {!rs && (
           <fieldset className="space-y-2">
             <legend className="mb-1 text-sm font-medium text-slate-700">Answer options (select the correct one)<span aria-hidden className="ml-0.5 text-red-600">*</span></legend>

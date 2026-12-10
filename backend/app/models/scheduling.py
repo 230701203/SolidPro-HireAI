@@ -136,6 +136,7 @@ class AttemptAnswer(Base):
     attempt_id: Mapped[int] = mapped_column(ForeignKey("test_attempts.id", ondelete="CASCADE"))
     question_id: Mapped[int] = mapped_column(Integer)  # id inside the pinned version snapshot
     selected_index: Mapped[int | None] = mapped_column(Integer)  # index in the ORIGINAL option list
+    text_answer: Mapped[str | None] = mapped_column(Text)  # the written answer of a Writing question
     marked_for_review: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
     seq: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())

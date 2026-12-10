@@ -397,7 +397,7 @@ export interface AnalysisOverview {
 
 /* ------------------------------------------------------------------ Phase 4 */
 
-export type SectionKind = "mcq" | "aptitude" | "repeat_sentence";
+export type SectionKind = "mcq" | "aptitude" | "repeat_sentence" | "writing";
 export type QuestionStatus = "pending" | "approved" | "rejected";
 export type Difficulty = "easy" | "medium" | "hard";
 export type AptitudeTopic = "numerical" | "logical" | "analytical" | "verbal" | "data_interpretation" | "pattern";
@@ -484,6 +484,7 @@ export interface Invitation {
 export interface TakeQuestion {
   id: number; section: string; position: number; text: string | null; options: { id: number; text: string }[] | null; marks: number;
   selected: number | null; marked: boolean; plays_used: number; plays_allowed: number | null; recordings_used: number; recordings_allowed: number | null;
+  q_type?: string | null; text_answer?: string | null; min_words?: number | null; max_words?: number | null;
 }
 export interface TakeAttempt {
   id: number; status: AttemptStatus; assessment_title: string; started_at: string; deadline_at: string; server_now: string; submitted_at: string | null;
@@ -500,6 +501,7 @@ export interface EvalItem {
   id: number; question_id: number; section: string; position: number; text: string; options: string[] | null; selected_index: number | null; selected_text: string | null;
   correct_index: number | null; correct_text: string | null; is_correct: boolean | null; unanswered: boolean; max_marks: number; auto_marks: number | null; final_marks: number | null;
   overridden: boolean; needs_review: boolean; review_note: string | null; stt_status: string; speech: SpeechView | null; recordings: { id: number; attempt_no: number; is_final: boolean }[];
+  writing?: { text: string; words: number; min_words: number; max_words: number } | null; q_type?: string | null;
 }
 export interface EvalListItem {
   id: number; application_id: number; schedule_id: number; candidate_name: string; opening_title: string; test_date: string | null; status: "draft" | "final";

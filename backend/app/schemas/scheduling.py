@@ -242,6 +242,10 @@ class TakeQuestion(BaseModel):
     plays_allowed: int | None = None
     recordings_used: int = 0
     recordings_allowed: int | None = None
+    q_type: str | None = None  # Writing: "essay" or "email"
+    text_answer: str | None = None
+    min_words: int | None = None
+    max_words: int | None = None
 
 
 class TakeSection(BaseModel):
@@ -267,6 +271,7 @@ class AttemptOut(BaseModel):
 class AnswerItem(BaseModel):
     question_id: int
     selected_index: int | None = None
+    text: str | None = Field(default=None, max_length=6000)  # Writing questions only
     marked_for_review: bool = False
     seq: int = Field(ge=0)
 
