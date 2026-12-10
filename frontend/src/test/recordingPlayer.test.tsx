@@ -30,4 +30,30 @@ describe("RecordingPlayer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(container.querySelector("audio")).not.toBeNull();
   });
+
+  const reply = (bytes: number[], total: number) => vi.fn().mockResolvedValue({
+    ok: true, status: 206, headers: { get: () => `bytes 0-63/${total}` }, arrayBuffer: async () => new Uint8Array(bytes).buffer,
+  });
+
+  it("says when the saved file is nearly empty", async () => {
+    vi.stubGlobal("fetch", reply([0x1a, 0x45, 0xdf, 0xa3], 40));
+    render(<RecordingPlayer id={3} label="Answer 1" />);
+    fireEvent.error(screen.getByLabelText("Answer 1"));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/only 40 bytes/);
+  });
+
+  it("says when the saved file is not audio", async () => {
+    vi.stubGlobal("fetch", reply([1, 2, 3, 4, 5, 6, 7, 8], 50000));
+    render(<RecordingPlayer id={3} label="Answer 1" />);
+    fireEvent.error(screen.getByLabelText("Answer 1"));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/not valid audio/);
+  });
+
+  it("offers a download when the format is audio but unplayable", async () => {
+    vi.stubGlobal("fetch", reply([0x1a, 0x45, 0xdf, 0xa3], 50000));
+    render(<RecordingPlayer id={3} label="Answer 1" />);
+    fireEvent.error(screen.getByLabelText("Answer 1"));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/cannot play its format/);
+    expect(screen.getByRole("link", { name: "Download" })).toHaveAttribute("href", "/api/recordings/3/file");
+  });
 });
