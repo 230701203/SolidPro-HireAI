@@ -279,6 +279,14 @@ export default function TestRunnerPage() {
     return () => { document.removeEventListener("visibilitychange", vis); window.removeEventListener("online", on); window.removeEventListener("offline", off); document.removeEventListener("copy", copy); document.removeEventListener("cut", cut); document.removeEventListener("paste", paste); document.removeEventListener("contextmenu", menu); document.removeEventListener("dragstart", drag); window.clearInterval(t); };
   }, [report, sendEvents]);
 
+  // Closing or reloading the tab mid-test: the browser asks first (it shows its own wording), and the attempt is told.
+  useEffect(() => {
+    if (closed) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; report("tab_hidden"); };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [closed, report]);
+
   const submit = useCallback(async () => {
     if (submitted.current) return;
     submitted.current = true;
@@ -392,7 +400,9 @@ export default function TestRunnerPage() {
           )}
           <div className="mt-6 flex justify-between border-t border-slate-100 pt-4">
             <Button variant="secondary" disabled={index === 0} onClick={() => setIndex(index - 1)}>Previous</Button>
-            <Button variant="secondary" disabled={index === questions.length - 1} onClick={() => setIndex(index + 1)}>Next</Button>
+            {index === questions.length - 1
+              ? <Button onClick={() => setConfirm(true)} loading={submitting}>Submit now</Button>
+              : <Button variant="secondary" onClick={() => setIndex(index + 1)}>Next</Button>}
           </div>
         </main>
         <aside className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" aria-label="Question navigator">
