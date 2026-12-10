@@ -15,6 +15,9 @@
   --color-page: #eef2f9;
 }
 
+/* Native widgets (date picker icon, dropdown lists, scrollbars) follow the app's theme, not the operating system's. */
+:root { color-scheme: light; }
+
 html,
 body,
 #root {
@@ -78,6 +81,8 @@ body {
 .dark .text-amber-600, .dark .text-amber-700, .dark .text-amber-800, .dark .text-amber-900 { color: #fcd34d; }
 .dark .text-purple-700 { color: #d8b4fe; }
 .dark .text-lime-700 { color: #bef264; }
+.dark select option { background-color: var(--color-card); color: var(--color-slate-900); }
+.dark input::-webkit-calendar-picker-indicator { filter: invert(0.85); cursor: pointer; }
 .dark input::placeholder, .dark textarea::placeholder { color: var(--color-slate-400); }
 /* Recharts draws its own axes, grid and tooltip */
 .dark .recharts-cartesian-grid line { stroke: var(--color-slate-300); }

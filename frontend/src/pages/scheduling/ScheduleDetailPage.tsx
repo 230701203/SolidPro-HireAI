@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import RecordingPlayer from "@/components/RecordingPlayer";
 import SnapshotGallery from "@/components/SnapshotGallery";
 import { api, errorMessage } from "@/services/api";
-import { Alert, Badge, Button, Card, ErrorState, Field, Modal, PageHeader, Spinner, Textarea, TextInput } from "@/components/ui";
+import { Alert, Badge, Button, Card, ErrorState, Field, Modal, PageHeader, Select, Spinner, Textarea, TextInput } from "@/components/ui";
 import { ScheduleStatusBadge, localToIso } from "@/components/ScheduleBadge";
 import ScheduleDialog from "@/components/ScheduleDialog";
 import { useToast } from "@/components/Toast";
@@ -66,9 +66,9 @@ function DecisionDialog({ schedule, req, onClose }: { schedule: ScheduleDetail; 
         {err && <Alert kind="error">{err}</Alert>}
         <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-700">“{req.reason}”{req.preferred_start && <span className="block text-xs text-slate-500">Preferred start: {formatDateTime(req.preferred_start)}</span>}</p>
         <Field required label="Decision" htmlFor="dec-action">
-          <select id="dec-action" className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm" value={action} onChange={(e) => setAction(e.target.value as typeof action)}>
+          <Select id="dec-action" value={action} onChange={(e) => setAction(e.target.value as typeof action)}>
             <option value="approve">Approve with a new window</option><option value="suggest">Suggest a different time</option><option value="reject">Decline (keep the original window)</option>
-          </select>
+          </Select>
         </Field>
         {action !== "reject" && (
           <div className="grid gap-3 sm:grid-cols-2">
