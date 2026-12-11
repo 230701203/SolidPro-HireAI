@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useResetPage, useUrlPage, useUrlState } from "@/hooks/useUrlState";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Search } from "lucide-react";
@@ -9,10 +9,10 @@ import type { ApplicantListItem, Page } from "@/types";
 
 /** The people behind the applications. Shown as the "By applicant" view of the Applications page. */
 export default function ApplicantsList() {
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
+  const [search, setSearch] = useUrlState("q");
+  const [page, setPage] = useUrlPage();
   const debounced = useDebounced(search);
-  useEffect(() => setPage(1), [debounced]);
+  useResetPage(setPage, [debounced]);
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["applicants", debounced, page],
     queryFn: async () => (await api.get<Page<ApplicantListItem>>("/applicants", { params: { search: debounced || undefined, page, page_size: 15 } })).data,

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useResetPage, useUrlPage, useUrlState } from "@/hooks/useUrlState";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Search } from "lucide-react";
@@ -9,11 +9,11 @@ import { formatDateTime } from "@/utils/format";
 import type { Page, ScheduleListItem } from "@/types";
 
 export default function SchedulesPage() {
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("");
-  const [page, setPage] = useState(1);
+  const [search, setSearch] = useUrlState("q");
+  const [status, setStatus] = useUrlState("status");
+  const [page, setPage] = useUrlPage();
   const debounced = useDebounced(search);
-  useEffect(() => setPage(1), [debounced, status]);
+  useResetPage(setPage, [debounced, status]);
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["schedules", debounced, status, page],
     queryFn: async () => (await api.get<Page<ScheduleListItem>>("/schedules", { params: { search: debounced || undefined, status: status || undefined, page, page_size: 15 } })).data,
