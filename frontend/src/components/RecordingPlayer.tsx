@@ -1,4 +1,13 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+
+function sniffType(b: Uint8Array): string | null {
+  const at = (i: number, t: string) => [...t].every((c, k) => b[i + k] === c.charCodeAt(0));
+  if (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) return "audio/webm";
+  if (at(0, "OggS")) return "audio/ogg";
+  if (at(4, "ftyp")) return "audio/mp4";
+  if (at(0, "RIFF") && at(8, "WAVE")) return "audio/wav";
+  return null;
+}
 
 function looksLikeAudio(b: Uint8Array): boolean {
   const at = (i: number, t: string) => [...t].every((c, k) => b[i + k] === c.charCodeAt(0));
@@ -9,6 +18,22 @@ function looksLikeAudio(b: Uint8Array): boolean {
 export default function RecordingPlayer({ id, label }: { id: number; label: string }) {
   const [problem, setProblem] = useState<string | null>(null);
   const src = `/api/recordings/${id}/file`;
+  // Second chance: download the whole file and play it from memory. This avoids streaming (range requests, proxies, response headers).
+  const [local, setLocal] = useState<string | null>(null);
+  const triedLocal = useRef(false);
+  useEffect(() => () => { if (local) URL.revokeObjectURL(local); }, [local]);
+
+  const loadLocally = async () => {
+    triedLocal.current = true;
+    try {
+      const r = await fetch(src, { credentials: "include" });
+      if (!r.ok) { await explain(); return; }
+      const buf = await r.arrayBuffer();
+      const type = sniffType(new Uint8Array(buf.slice(0, 16)));
+      if (!type) { await explain(); return; }
+      setLocal(URL.createObjectURL(new Blob([buf], { type })));
+    } catch { await explain(); }
+  };
 
   const explain = async () => {
     let why = "The browser could not play this audio.";
@@ -37,9 +62,10 @@ export default function RecordingPlayer({ id, label }: { id: number; label: stri
       <span role="alert" className="text-sm text-red-700">
         This recording could not be played. {problem}{" "}
         <a className="font-medium underline" href={src} download>Download</a>{" "}
-        <button type="button" className="font-medium underline" onClick={() => setProblem(null)}>Try again</button>
+        <button type="button" className="font-medium underline" onClick={() => { setProblem(null); setLocal(null); triedLocal.current = false; }}>Try again</button>
       </span>
     );
   }
-  return <audio controls preload="none" src={src} aria-label={label} onError={() => void explain()} />;
+  return <audio controls preload={local ? "auto" : "none"} src={local ?? src} autoPlay={local !== null} aria-label={label}
+    onError={() => void (triedLocal.current ? explain() : loadLocally())} />;
 }
