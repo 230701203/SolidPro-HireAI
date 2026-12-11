@@ -19,8 +19,7 @@ const ReferralLandingPage = lazy(() => import("@/pages/referrals/ReferralLanding
 const CalendarPage = lazy(() => import("@/pages/CalendarPage"));
 const DashboardPage = lazy(() => import("@/pages/DashboardPage"));
 const UsersPage = lazy(() => import("@/pages/admin/UsersPage"));
-const AuditLogsPage = lazy(() => import("@/pages/admin/AuditLogsPage"));
-const EmailLogsPage = lazy(() => import("@/pages/admin/EmailLogsPage"));
+const ActivityLogsPage = lazy(() => import("@/pages/admin/ActivityLogsPage"));
 const SettingsPage = lazy(() => import("@/pages/admin/SettingsPage"));
 const OpeningsPage = lazy(() => import("@/pages/recruitment/OpeningsPage"));
 const OpeningFormPage = lazy(() => import("@/pages/recruitment/OpeningFormPage"));
@@ -94,8 +93,9 @@ export default function App() {
             <Route element={<ProtectedRoute roles={["admin"]} />}>
               <Route path="/admin/employees" element={<EmployeesRedirect />} />
               <Route path="/admin/users" element={<UsersPage />} />
-              <Route path="/admin/audit-logs" element={<AuditLogsPage />} />
-              <Route path="/admin/email-logs" element={<EmailLogsPage />} />
+              <Route path="/admin/logs" element={<ActivityLogsPage />} />
+              <Route path="/admin/audit-logs" element={<Navigate to="/admin/logs" replace />} />
+              <Route path="/admin/email-logs" element={<Navigate to="/admin/logs?tab=email" replace />} />
               <Route path="/admin/settings" element={<SettingsPage />} />
             </Route>
             <Route element={<ProtectedRoute roles={["admin", "employee"]} />}>
