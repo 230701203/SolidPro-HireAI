@@ -1,4 +1,5 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useState } from "react";
+import { useResetPage, useUrlPage, useUrlState } from "@/hooks/useUrlState";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, Search } from "lucide-react";
 import { api, errorMessage } from "@/services/api";
@@ -7,13 +8,13 @@ import { formatDateTime } from "@/utils/format";
 import type { AuditLogEntry, Page } from "@/types";
 
 export default function AuditLogsPage() {
-  const [search, setSearch] = useState("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-  const [page, setPage] = useState(1);
+  const [search, setSearch] = useUrlState("q");
+  const [from, setFrom] = useUrlState("from");
+  const [to, setTo] = useUrlState("to");
+  const [page, setPage] = useUrlPage();
   const [open, setOpen] = useState<number | null>(null);
   const debounced = useDebounced(search);
-  useEffect(() => setPage(1), [debounced, from, to]);
+  useResetPage(setPage, [debounced, from, to]);
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["audit-logs", debounced, from, to, page],
