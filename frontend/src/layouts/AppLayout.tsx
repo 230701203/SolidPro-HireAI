@@ -18,6 +18,7 @@ import ThemeToggle from "@/components/ThemeToggle";
 import { clearReferral, readReferral } from "@/utils/referral";
 import { ACCOUNT_LINKS, GROUP_ICONS, NAV, itemMatches, type NavItem } from "./navigation";
 import { RoleBadge } from "@/components/ui";
+import { OfflineBanner, SkipLink, usePageTitle, useScrollTopOnNavigate } from "@/components/PageChrome";
 
 function Logo({ collapsed = false }: { collapsed?: boolean }) {
   if (collapsed) {
@@ -286,6 +287,8 @@ export default function AppLayout() {
   const [collapsed, toggleCollapsed] = useCollapsed();
 
   useEffect(() => setMobileOpen(false), [location.pathname]);
+  usePageTitle(user?.role, location.pathname);
+  useScrollTopOnNavigate(location.pathname);
 
   // A candidate who opened an invite link before signing in: attach the referral, then show them the position.
   const role = user?.role;
@@ -333,6 +336,7 @@ export default function AppLayout() {
 
   return (
     <div className="flex h-full">
+      <SkipLink />
       <aside className={`relative z-20 hidden shrink-0 flex-col bg-brand-700 text-white transition-[width] duration-200 lg:flex ${collapsed ? "w-[84px]" : "w-64"}`}>
         <div className="flex h-[68px] shrink-0 items-center justify-center border-b border-white/10 px-4">
           <Logo collapsed={collapsed} />
@@ -376,6 +380,7 @@ export default function AppLayout() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <NotificationPopups />
+        <OfflineBanner />
         <header className="flex h-[68px] shrink-0 items-center gap-3 border-b border-slate-200/70 bg-white px-4 sm:px-6">
           <button
             className="rounded-lg p-2 hover:bg-slate-100 lg:hidden"
@@ -399,7 +404,7 @@ export default function AppLayout() {
           <ProfileMenu />
         </header>
 
-        <main className="relative flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+        <main id="main-content" tabIndex={-1} className="relative flex-1 overflow-y-auto p-4 outline-none sm:p-6 lg:p-8">
           <div className="mx-auto max-w-6xl">
             <ModuleTabs sections={sections} pathname={location.pathname} />
             <Outlet />
