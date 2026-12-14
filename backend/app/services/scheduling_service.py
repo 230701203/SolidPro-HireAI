@@ -497,7 +497,7 @@ def invitation_out(db: Session, sch: AssessmentSchedule) -> InvitationOut:
         reason = "This test was cancelled."
     elif sch.status == ScheduleStatus.COMPLETED:
         reason = "You have already submitted this test."
-    can_resched = sch.status in (ScheduleStatus.INVITED, ScheduleStatus.ACCEPTED) and now < sch.window_start and not open_req and att is None
+    can_resched = sch.status in (ScheduleStatus.INVITED, ScheduleStatus.ACCEPTED) and now <= sch.window_end and not open_req and att is None
     has_rs = any(s["kind"] == "repeat_sentence" and s["questions"] for s in v.snapshot["sections"])
     return InvitationOut(
         id=sch.id, application_id=app.id, opening_title=opening.title if opening else "", assessment_title=assessment.title if assessment else "",
