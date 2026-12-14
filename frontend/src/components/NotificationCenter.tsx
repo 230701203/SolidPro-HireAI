@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Award, Bell, CalendarClock, CalendarX, CheckCheck, ChevronDown, ClipboardCheck, FileText, Layers, Upload, Video, X, type LucideIcon } from "lucide-react";
+import { Award, Bell, CalendarClock, CalendarX, CheckCheck, ChevronDown, ClipboardCheck, FileText, Layers, Minus, Upload, Video, X, type LucideIcon } from "lucide-react";
 import { api, errorMessage } from "@/services/api";
 import { timeAgo } from "@/utils/format";
 import type { AppNotification, Page } from "@/types";
@@ -11,6 +11,8 @@ export const LIVE_NOTIFICATION_EVENT = "live-notification";
 export interface LiveNotification { id: number; type: string; title: string; message: string; link: string | null; created_at?: string }
 
 const STEP = 10;
+/** How long the window stays open after the last arrival or interaction before it tucks itself away. */
+export const AUTO_MINIMIZE_MS = 10_000;
 export const CATCHUP_KEY = "notif-catchup-";
 
 /** Icon and colour per kind of notification, so a glance tells a result from an invitation from a cancellation. */
@@ -49,6 +51,9 @@ type Item = LiveNotification & { sticky?: boolean };
 export function NotificationPopups({ userId }: { userId?: number }) {
   const [items, setItems] = useState<Item[]>([]);
   const [open, setOpen] = useState(false);
+  const [minimized, setMinimized] = useState(false);
+  const [hovering, setHovering] = useState(false);
+  const [arrivals, setArrivals] = useState(0); // bumps on every arrival, so the window reopens and its timer restarts
   const navigate = useNavigate();
   const qc = useQueryClient();
 
@@ -64,6 +69,7 @@ export function NotificationPopups({ userId }: { userId?: number }) {
         try { sessionStorage.setItem(key, "1"); } catch { /* ignore */ }
         const unread = data.items.filter((n) => !n.is_read).map((n): Item => ({ ...n, sticky: true }));
         setItems((cur) => [...cur, ...unread.filter((n) => !cur.some((c) => c.id === n.id))].sort((a, b) => b.id - a.id));
+        if (unread.length) setArrivals((v) => v + 1);
       })
       .catch(() => undefined);
     return () => { cancelled = true; };
@@ -73,7 +79,7 @@ export function NotificationPopups({ userId }: { userId?: number }) {
     const onNew = (e: Event) => {
       const n = (e as CustomEvent<LiveNotification>).detail;
       setItems((cur) => [{ ...n }, ...cur.filter((c) => c.id !== n.id)]);
-      window.setTimeout(() => setItems((cur) => cur.filter((c) => c.id !== n.id || c.sticky)), 9000);
+      setArrivals((v) => v + 1);
     };
     window.addEventListener(LIVE_NOTIFICATION_EVENT, onNew);
     return () => window.removeEventListener(LIVE_NOTIFICATION_EVENT, onNew);
@@ -87,19 +93,43 @@ export function NotificationPopups({ userId }: { userId?: number }) {
   const closeAll = () => { setItems([]); setOpen(false); };
 
   useEffect(() => { if (items.length < 2) setOpen(false); }, [items.length]);
+
+  // A new notification opens the window...
+  useEffect(() => { if (arrivals > 0) setMinimized(false); }, [arrivals]);
+  // ...and after a quiet spell it tucks itself away (paused while the pointer or keyboard focus is on it).
+  useEffect(() => {
+    if (minimized || hovering || items.length === 0) return;
+    const t = window.setTimeout(() => { setMinimized(true); setOpen(false); }, AUTO_MINIMIZE_MS);
+    return () => window.clearTimeout(t);
+  }, [minimized, hovering, items.length, arrivals, open]);
+
   if (!items.length) return null;
 
-  const wrap = "pointer-events-none fixed bottom-4 right-3 z-[60] w-[min(24rem,calc(100vw-1.5rem))]";
+  if (minimized) {
+    return (
+      <div className="pointer-events-none fixed bottom-4 right-3 z-[60]">
+        <button type="button" onClick={() => setMinimized(false)} aria-label={`Show ${items.length} new notification${items.length === 1 ? "" : "s"}`}
+          className="notif-pop pointer-events-auto relative inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white py-2 pl-3 pr-4 text-sm font-semibold text-slate-900 shadow-xl hover:bg-slate-50">
+          <span className="relative flex size-7 items-center justify-center rounded-full bg-brand-100 text-brand-700"><Bell className="size-4" aria-hidden /><span className="absolute -right-0.5 -top-0.5 size-2.5 animate-ping rounded-full bg-red-500" aria-hidden /><span className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-red-600" aria-hidden /></span>
+          {items.length} new
+        </button>
+      </div>
+    );
+  }
+
+  const wrap = "notif-in pointer-events-none fixed bottom-4 right-3 z-[60] w-[min(24rem,calc(100vw-1.5rem))]";
+  const hover = { onMouseEnter: () => setHovering(true), onMouseLeave: () => setHovering(false), onFocus: () => setHovering(true), onBlur: () => setHovering(false) };
 
   if (open) {
     return (
-      <div className={wrap} aria-live="polite">
+      <div className={wrap} aria-live="polite" {...hover}>
         <section role="dialog" aria-label="Notifications you missed" className="pointer-events-auto overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
           <header className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900"><Layers className="size-4 text-brand-700" aria-hidden /> {items.length} new notifications</h2>
             <div className="flex items-center gap-1">
               <button type="button" onClick={markAll} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-brand-700 hover:bg-slate-100"><CheckCheck className="size-3.5" aria-hidden /> Mark all read</button>
               <button type="button" aria-label="Collapse" onClick={() => setOpen(false)} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"><ChevronDown className="size-4" aria-hidden /></button>
+              <button type="button" aria-label="Minimize" onClick={() => { setOpen(false); setMinimized(true); }} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"><Minus className="size-4" aria-hidden /></button>
               <button type="button" aria-label="Close all" onClick={closeAll} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"><X className="size-4" aria-hidden /></button>
             </div>
           </header>
@@ -125,11 +155,11 @@ export function NotificationPopups({ userId }: { userId?: number }) {
   const top = items[0];
   const behind = items.slice(1, 3);
   return (
-    <div className={`${wrap} pt-3`} aria-live="polite">
+    <div className={`${wrap} pt-3`} aria-live="polite" {...hover}>
       <div className="relative">
         {/* Folders behind the front card: each one sits a little higher and narrower, so the pile reads as a stack. */}
         {behind.map((n, i) => (
-          <div key={n.id} aria-hidden className={`absolute inset-x-0 bottom-0 top-0 rounded-2xl border border-slate-200 bg-white shadow ${i === 0 ? "opacity-90" : "opacity-70"}`}
+          <div key={n.id} aria-hidden className={`notif-fold absolute inset-x-0 bottom-0 top-0 rounded-2xl border border-slate-200 bg-white shadow ${i === 0 ? "opacity-90" : "opacity-70"}`}
             style={{ transform: `translateY(-${(i + 1) * 9}px) scale(${1 - (i + 1) * 0.04})`, transformOrigin: "bottom center", zIndex: 1 - i }}>
             <span className={`absolute inset-x-6 top-0 h-1 rounded-b ${notificationStyle(n.type).bar}`} />
           </div>
@@ -143,7 +173,10 @@ export function NotificationPopups({ userId }: { userId?: number }) {
               <span className="mt-0.5 line-clamp-3 block text-sm text-slate-600">{top.message}</span>
               {top.created_at && <span className="mt-1 block text-xs text-slate-500">{timeAgo(top.created_at)}</span>}
             </button>
-            <button type="button" aria-label="Dismiss" onClick={() => dismiss(top.id)} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="size-4" aria-hidden /></button>
+            <span className="flex shrink-0">
+              <button type="button" aria-label="Minimize" onClick={() => setMinimized(true)} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><Minus className="size-4" aria-hidden /></button>
+              <button type="button" aria-label="Dismiss" onClick={() => dismiss(top.id)} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="size-4" aria-hidden /></button>
+            </span>
           </div>
           {items.length > 1 && (
             <div className="flex items-center justify-between gap-2 border-t border-slate-100 bg-slate-50 px-4 py-2">
