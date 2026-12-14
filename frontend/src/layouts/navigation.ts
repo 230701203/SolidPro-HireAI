@@ -12,7 +12,6 @@ import {
   Library,
   FileText,
   LayoutDashboard,
-  Mail,
   ScrollText,
   Search,
   Settings,
@@ -72,8 +71,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: "/results", label: "Results", icon: Award, also: ["/analytics"], group: "Tests & Interviews" },
     { to: "/interviews", label: "Interviews", icon: Video, group: "Tests & Interviews" },
     { to: "/admin/users", label: "User Management", icon: Users, group: "Administration" },
-    { to: "/admin/audit-logs", label: "Audit Logs", icon: ScrollText, group: "Administration" },
-    { to: "/admin/email-logs", label: "Email Delivery", icon: Mail, group: "Administration" },
+    { to: "/admin/logs", label: "Activity Logs", icon: ScrollText, also: ["/admin/audit-logs", "/admin/email-logs"], group: "Administration" },
     { to: "/admin/settings", label: "System Settings", icon: Settings, group: "Administration" },
   ],
   employee: [
