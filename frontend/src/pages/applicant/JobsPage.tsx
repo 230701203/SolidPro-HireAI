@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useResetPage, useUrlPage, useUrlState } from "@/hooks/useUrlState";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Search } from "lucide-react";
@@ -9,11 +9,11 @@ import { EMPLOYMENT_LABELS, WORK_MODE_LABELS } from "@/utils/labels";
 import type { Category, Page, PublicJob } from "@/types";
 
 export default function JobsPage() {
-  const [search, setSearch] = useState("");
-  const [categoryId, setCategoryId] = useState("");
-  const [page, setPage] = useState(1);
+  const [search, setSearch] = useUrlState("q");
+  const [categoryId, setCategoryId] = useUrlState("category");
+  const [page, setPage] = useUrlPage();
   const debounced = useDebounced(search);
-  useEffect(() => setPage(1), [debounced, categoryId]);
+  useResetPage(setPage, [debounced, categoryId]);
   const { data: cats } = useQuery({ queryKey: ["categories", "active"], queryFn: async () => (await api.get<Category[]>("/job-categories")).data });
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["jobs", debounced, categoryId, page],
