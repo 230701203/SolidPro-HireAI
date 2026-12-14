@@ -206,6 +206,29 @@ describe("Test runner", () => {
     await waitFor(() => expect(post).toHaveBeenCalledWith("/attempts/11/submit", null, expect.anything()));
   });
 
+  it("reports a page reload to the reviewers when the test page comes back after one", async () => {
+    sessionStorage.setItem("test-reload-11", "1"); // what the page leaves behind when it is reloaded
+    const post = vi.spyOn(api, "post").mockResolvedValue({ data: {} });
+    vi.spyOn(api, "get").mockResolvedValue({ data: attempt() });
+    open();
+    await screen.findByText("Which keyword defines a function?");
+    await waitFor(() => {
+      const call = post.mock.calls.find((c) => String(c[0]).endsWith("/attempts/11/events"));
+      expect(call).toBeTruthy();
+      expect(JSON.stringify(call![1])).toContain("page_reload");
+    }, { timeout: 4000 });
+    expect(sessionStorage.getItem("test-reload-11")).toBeNull();
+  });
+
+  it("leaves a note for the next load when the tab is closed or reloaded", async () => {
+    vi.spyOn(api, "get").mockResolvedValue({ data: attempt() });
+    open();
+    await screen.findByText("Which keyword defines a function?");
+    window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+    expect(sessionStorage.getItem("test-reload-11")).toBe("1");
+    sessionStorage.removeItem("test-reload-11");
+  });
+
   it("replaces Next with Submit now on the last question, and warns before the tab is closed", async () => {
     vi.spyOn(api, "get").mockResolvedValue({ data: attempt() });
     open();

@@ -146,6 +146,7 @@ class MonitoringSummary(BaseModel):
     fullscreen_exits: int = 0
     mic_problems: int = 0
     face_events: int = 0
+    reloads: int = 0  # times the test page was reloaded or reopened
     camera_covered: int = 0  # the camera looked covered or blocked (dark or uniform picture)
     flagged: bool = False
     flag_reasons: list[str] = []
@@ -296,7 +297,9 @@ class PlayOut(BaseModel):
 class ClientEvent(BaseModel):
     kind: Literal["tab_hidden", "tab_visible", "copy", "paste", "offline", "online", "mic_denied", "recording_failed", "fullscreen_exit",
                   # camera presence; the last two are reserved for the face-monitoring step that will be added later
-                  "camera_on", "camera_off", "camera_denied", "no_face", "multiple_faces", "camera_covered"]
+                  "camera_on", "camera_off", "camera_denied", "no_face", "multiple_faces", "camera_covered",
+                  # the applicant reloaded the test page (reported when the page comes back)
+                  "page_reload"]
     at: datetime | None = None
     detail: str | None = Field(default=None, max_length=200)
 
