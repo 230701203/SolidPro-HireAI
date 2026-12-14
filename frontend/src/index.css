@@ -82,7 +82,6 @@ body {
 .dark .text-purple-700 { color: #d8b4fe; }
 .dark .text-lime-700 { color: #bef264; }
 .dark select option { background-color: var(--color-card); color: var(--color-slate-900); }
-.dark input::-webkit-calendar-picker-indicator { filter: invert(0.85); cursor: pointer; }
 .dark input::placeholder, .dark textarea::placeholder { color: var(--color-slate-400); }
 /* Recharts draws its own axes, grid and tooltip */
 .dark .recharts-cartesian-grid line { stroke: var(--color-slate-300); }
