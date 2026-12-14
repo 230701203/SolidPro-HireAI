@@ -216,7 +216,7 @@ def test_email_log_retry(admin):
 
 def test_security_headers_and_health(client):
     r = client.get("/api/health")
-    assert r.status_code == 200 and r.json() == {"status": "ok"}
+    assert r.status_code == 200 and r.json() == {"status": "ok", "schema": "ok"}
     assert r.headers["x-content-type-options"] == "nosniff"
     assert r.headers["x-frame-options"] == "DENY"
     assert client.get("/api/does-not-exist").json()["error"]["code"] == "not_found"
