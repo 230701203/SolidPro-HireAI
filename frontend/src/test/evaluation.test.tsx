@@ -24,7 +24,7 @@ const rs = (over: Partial<EvalItem> = {}): EvalItem => ({
 });
 const detail = (over: Partial<EvalDetail> = {}): EvalDetail => ({
   id: 5, application_id: 3, schedule_id: 9, candidate_name: "Jane Doe", opening_title: "Python Developer", test_date: "2026-11-20T10:00:00Z", status: "draft", total_marks: 3, total_obtained: 0, percentage: 0,
-  unresolved: 1, released: false, application_status: "approved", candidate_email: "jane@example.com", assessment_title: "Python Developer assessment", assessment_is_mock: false, duration_minutes: 45,
+  unresolved: 1, released: false, monitoring: null, application_status: "approved", candidate_email: "jane@example.com", assessment_title: "Python Developer assessment", assessment_is_mock: false, duration_minutes: 45,
   time_taken_seconds: 1200, summary: "Scored 0 of 3 marks (0.0%). Automatic summary from fixed rules, not written by AI.",
   sections: [{ kind: "mcq", title: "MCQ", obtained: 0, total: 1, correct: 0, incorrect: 1, unanswered: 0, unresolved: 0 }, { kind: "repeat_sentence", title: "Repeat the Sentence", obtained: 0, total: 2, correct: 0, incorrect: 0, unanswered: 0, unresolved: 1 }],
   groups: [{ kind: "mcq", title: "MCQ", items: [mcq] }, { kind: "repeat_sentence", title: "Repeat the Sentence", items: [rs()] }], overrides: [], comments: [],
@@ -128,5 +128,13 @@ describe("Applicant views", () => {
     expect(await screen.findByRole("link", { name: "Join the meeting" })).toHaveAttribute("href", "https://meet.example/abc");
     expect(screen.getAllByRole("link")).toHaveLength(1);
     expect(screen.getByText("Keep ID ready")).toBeInTheDocument();
+  });
+
+  it("shows the page reload count with the other monitoring figures", async () => {
+    vi.spyOn(api, "get").mockResolvedValue({ data: detail({ monitoring: { tab_switches: 2, camera_off: 0, camera_denied: 0, copy_paste: 0, offline: 0, fullscreen_exits: 0, mic_problems: 0, face_events: 0, camera_covered: 0, reloads: 3, flagged: false, flag_reasons: [] } }) });
+    wrap("/results/5", "/results/:id", <ResultDetailPage />);
+    expect(await screen.findByText("Monitoring summary")).toBeInTheDocument();
+    expect(screen.getByText("Page reloads").nextElementSibling).toHaveTextContent("3");
+    expect(screen.getByText("Tab switches").nextElementSibling).toHaveTextContent("2");
   });
 });

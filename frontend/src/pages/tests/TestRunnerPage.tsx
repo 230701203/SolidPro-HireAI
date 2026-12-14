@@ -28,7 +28,8 @@ import type { TakeAttempt, TakeQuestion } from "@/types";
  */
 
 type Answer = { selected: number | null; marked: boolean; seq: number; text?: string | null };
-type ClientEventKind = "tab_hidden" | "tab_visible" | "copy" | "paste" | "offline" | "online" | "mic_denied" | "recording_failed" | "camera_on" | "camera_off" | "camera_denied" | FaceEventKind;
+const RELOAD_KEY = "test-reload-";
+type ClientEventKind = "tab_hidden" | "tab_visible" | "copy" | "paste" | "offline" | "online" | "mic_denied" | "recording_failed" | "camera_on" | "camera_off" | "camera_denied" | "page_reload" | FaceEventKind;
 
 function fmt(ms: number) {
   const s = Math.max(0, Math.ceil(ms / 1000));
@@ -282,10 +283,30 @@ export default function TestRunnerPage() {
   // Closing or reloading the tab mid-test: the browser asks first (it shows its own wording), and the attempt is told.
   useEffect(() => {
     if (closed) return;
-    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; report("tab_hidden"); };
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault(); e.returnValue = "";
+      try { sessionStorage.setItem(RELOAD_KEY + id, "1"); } catch { /* not essential */ } // so the page that comes back can report the reload
+    };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [closed, report]);
+  }, [closed, report, id]);
+
+  // This page just (re)loaded while the test is running: tell the reviewers, and send it straight away.
+  useEffect(() => {
+    let reloaded = false;
+    try {
+      reloaded = sessionStorage.getItem(RELOAD_KEY + id) !== null
+        || (performance.getEntriesByType?.("navigation")[0] as PerformanceNavigationTiming | undefined)?.type === "reload";
+      sessionStorage.removeItem(RELOAD_KEY + id);
+    } catch { /* ignore */ }
+    if (!reloaded || closed) return;
+    const key = RELOAD_KEY + "seen-" + id + "-" + Math.floor(performance.timeOrigin);
+    try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, "1"); } catch { /* ignore */ }
+    report("page_reload");
+    const t = window.setTimeout(() => { void sendEvents(); }, 1500);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const submit = useCallback(async () => {
     if (submitted.current) return;

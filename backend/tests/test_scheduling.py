@@ -827,3 +827,17 @@ def test_wav_recordings_are_stored_and_served_as_audio_wav(admin):
     assert up.status_code in (200, 201), up.text
     r = admin.get(f"/api/recordings/{up.json()['id']}/file")
     assert r.status_code == 200 and r.content == wav and r.headers["content-type"] == "audio/wav"
+
+
+def test_page_reloads_are_counted_and_shown_with_the_evaluation(admin):
+    o, ap, a = approved_app(admin)
+    publish(admin, a)
+    s = make_schedule(admin, a)
+    att = accepted_start(ap, s)
+    r = ap.post(f"/api/attempts/{att['id']}/events", headers=sess(att), json={"events": [{"kind": "page_reload"}, {"kind": "tab_hidden"}, {"kind": "page_reload"}]})
+    assert r.status_code in (200, 201, 204), r.text
+    assert admin.get(f"/api/schedules/{s['id']}").json()["monitoring"]["reloads"] == 2
+    assert ap.post(f"/api/attempts/{att['id']}/submit", headers=sess(att)).status_code == 200
+    eid = admin.get(f"/api/schedules/{s['id']}").json()["evaluation_id"]
+    m = admin.get(f"/api/evaluations/{eid}").json()["monitoring"]
+    assert m["reloads"] == 2 and m["tab_switches"] == 1

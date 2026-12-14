@@ -418,7 +418,9 @@ def detail(db: Session, user: User, ev: EvaluationResult) -> EvaluationDetail:
     comments = [CommentOut(id=c.id, author=(db.get(User, c.author_id).full_name if c.author_id else None), body=c.body, created_at=c.created_at)
                 for c in db.scalars(select(EvaluationComment).where(EvaluationComment.evaluation_id == ev.id).order_by(EvaluationComment.id.desc())).all()]
     base = _list_item(db, ev, app, opening, cand)  # type: ignore[arg-type]
+    from app.services import scheduling_service  # local import: scheduling_service imports this module
     return EvaluationDetail(
+        monitoring=scheduling_service.monitoring_summary(db, sch),
         **base.model_dump(), candidate_email=cand.email, assessment_title=assessment.title if assessment else "", assessment_is_mock=bool(assessment.is_mock) if assessment else False,
         duration_minutes=sch.duration_minutes, time_taken_seconds=ev.time_taken_seconds, summary=ev.summary,  # type: ignore[union-attr]
         sections=_section_scores(snap, items), groups=[ItemGroup(kind=k, title=titles.get(k, k), items=v) for k, v in groups.items()],

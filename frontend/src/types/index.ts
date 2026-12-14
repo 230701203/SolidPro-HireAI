@@ -462,7 +462,7 @@ export interface ScheduleListItem {
 }
 export interface MonitoringSummary {
   tab_switches: number; camera_off: number; camera_denied: number; copy_paste: number; offline: number; fullscreen_exits: number;
-  mic_problems: number; face_events: number; camera_covered: number; flagged: boolean; flag_reasons: string[];
+  mic_problems: number; face_events: number; camera_covered: number; reloads: number; flagged: boolean; flag_reasons: string[];
 }
 export interface ScheduleDetail extends ScheduleListItem {
   assessment_id: number; version: number; is_mock: boolean; instructions: string | null; link_expires_at: string; accepted_at: string | null;
@@ -508,6 +508,7 @@ export interface EvalListItem {
   total_marks: number; total_obtained: number; percentage: number | null; unresolved: number; released: boolean; application_status: ApplicationStatus;
 }
 export interface EvalDetail extends EvalListItem {
+  monitoring: MonitoringSummary | null;
   candidate_email: string; assessment_title: string; assessment_is_mock: boolean; duration_minutes: number; time_taken_seconds: number | null; summary: string | null;
   sections: { kind: string; title: string; obtained: number; total: number; correct: number; incorrect: number; unanswered: number; unresolved: number }[];
   groups: { kind: string; title: string; items: EvalItem[] }[];

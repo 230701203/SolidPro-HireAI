@@ -4,6 +4,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, model_validator
 
 from app.models.evaluation import EvaluationStatus, SttStatus
+from app.schemas.scheduling import MonitoringSummary
 
 
 class OverrideIn(BaseModel):
@@ -146,6 +147,7 @@ class EvaluationListItem(BaseModel):
 
 
 class EvaluationDetail(EvaluationListItem):
+    monitoring: MonitoringSummary | None = None  # what the browser reported during the attempt (tab switches, reloads, ...)
     candidate_email: str
     assessment_title: str
     assessment_is_mock: bool

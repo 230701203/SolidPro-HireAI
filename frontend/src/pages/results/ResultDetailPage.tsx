@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import RecordingPlayer from "@/components/RecordingPlayer";
+import MonitoringCard from "@/components/MonitoringCard";
 import SnapshotGallery from "@/components/SnapshotGallery";
 import { api, errorMessage } from "@/services/api";
 import { Alert, Badge, Button, Card, ErrorState, Field, Modal, PageHeader, Spinner, Textarea, TextInput } from "@/components/ui";
@@ -144,6 +145,7 @@ export default function ResultDetailPage() {
         {e.assessment_is_mock && <Alert kind="warning"><strong>MOCK assessment content.</strong> These questions were generated in mock mode.</Alert>}
       </div>
 
+      {e.monitoring && <div className="mb-4"><MonitoringCard m={e.monitoring} /></div>}
       <SnapshotGallery scheduleId={e.schedule_id} />
       <Card className="mb-6 p-5">
         <div className="flex flex-wrap items-center gap-2"><Badge tone={final ? "green" : "blue"}>{final ? "Approved" : "In review"}</Badge>{e.released_at && <Badge tone="purple">Released {formatDateTime(e.released_at)}</Badge>}<ApplicationStatusBadge status={e.application_status} /></div>
