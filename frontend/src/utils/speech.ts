@@ -1,3 +1,5 @@
+import { WavRecorder, canRecordWav } from "@/utils/wavRecorder";
+
 /** Browser speech and recording helpers shared by the real test and the mock test. */
 
 export function speak(text: string) {
@@ -22,3 +24,20 @@ export function micProblem(e: unknown): string {
   if (name === "NotReadableError" || name === "AbortError") return "Your microphone could not be started. It may be in use by another app (a call or recorder). Close it and try again.";
   return "Microphone access was blocked. Click the lock icon in your browser's address bar, allow the microphone, then try again.";
 }
+
+/** The recorder the test pages use: WAV where the browser can (plays everywhere), else the browser's own format. */
+export interface AnswerRecorder {
+  state: string;
+  mimeType: string;
+  ondataavailable: ((e: { data: Blob }) => void) | null;
+  onstop: (() => void) | null;
+  onerror: (() => void) | null;
+  start(): void;
+  stop(): void;
+}
+export function makeRecorder(stream: MediaStream): AnswerRecorder {
+  if (canRecordWav()) return new WavRecorder(stream);
+  const type = recorderType();
+  return (type ? new MediaRecorder(stream, { mimeType: type }) : new MediaRecorder(stream)) as unknown as AnswerRecorder;
+}
+export function canRecordAudio(): boolean { return canRecordWav() || typeof MediaRecorder !== "undefined"; }

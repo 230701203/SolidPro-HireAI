@@ -9,7 +9,7 @@ import TestInstructions from "@/components/TestInstructions";
 import { stopCamera, useCamera } from "@/proctoring/camera";
 import { useSnapshots } from "@/proctoring/useSnapshots";
 import { FACE_WARNINGS, type FaceEventKind, type FaceState } from "@/proctoring/faceMonitor";
-import { micProblem, recorderType, speak } from "@/utils/speech";
+import { canRecordAudio, makeRecorder, micProblem, speak, type AnswerRecorder } from "@/utils/speech";
 import WritingQuestion from "@/components/WritingQuestion";
 import { countWords } from "@/utils/words";
 import { sessionKey } from "./MyTestDetailPage";
@@ -46,7 +46,7 @@ function SpeakingQuestion({ q, attemptId, headers, seconds, onChange, report, on
   const [busy, setBusy] = useState(false);
   const [level, setLevel] = useState(0);
   const [quiet, setQuiet] = useState(false);
-  const rec = useRef<MediaRecorder | null>(null);
+  const rec = useRef<AnswerRecorder | null>(null);
   const meterStop = useRef<(() => void) | null>(null);
   const timer = useRef<number | null>(null);
   const playsLeft = (q.plays_allowed ?? 1) - q.plays_used;
@@ -95,7 +95,7 @@ function SpeakingQuestion({ q, attemptId, headers, seconds, onChange, report, on
   const record = async () => {
     setMsg(null);
     setQuiet(false);
-    if (typeof MediaRecorder === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+    if (!canRecordAudio() || !navigator.mediaDevices?.getUserMedia) {
       setMsg(window.isSecureContext === false
         ? "Recording only works on a secure page (https, or localhost). Open the test from its https address."
         : "This browser cannot record audio. Please use a current version of Chrome, Edge, Firefox or Safari.");
@@ -105,8 +105,8 @@ function SpeakingQuestion({ q, attemptId, headers, seconds, onChange, report, on
     let stream: MediaStream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { report("mic_denied"); setMsg(micProblem(e)); return; }
     const chunks: Blob[] = [];
-    let r: MediaRecorder;
-    try { const type = recorderType(); r = type ? new MediaRecorder(stream, { mimeType: type }) : new MediaRecorder(stream); } catch {
+    let r: AnswerRecorder;
+    try { r = makeRecorder(stream); } catch {
       stream.getTracks().forEach((t) => t.stop()); report("recording_failed"); setMsg("Your browser could not start recording. Try another browser (Chrome, Edge, Firefox or Safari)."); return;
     }
     const startedAt = Date.now();
@@ -119,7 +119,7 @@ function SpeakingQuestion({ q, attemptId, headers, seconds, onChange, report, on
       setRecording(false);
       setLevel(0);
       const ms = Date.now() - startedAt;
-      const blob = new Blob(chunks, { type: r.mimeType || "audio/webm" });
+      const blob = new Blob(chunks, { type: r.mimeType || "audio/wav" });
       if (blob.size < 500 || ms < 500) { setMsg("Nothing was recorded. Check your microphone is on, then press Record answer again and speak before pressing Stop. This did not use up an attempt."); return; }
       void upload(blob, ms);
     };

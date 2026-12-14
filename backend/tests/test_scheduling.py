@@ -810,3 +810,20 @@ def test_relative_upload_dir_is_anchored_to_the_backend_folder_and_old_files_are
         for p in root.glob("*"):
             p.unlink()
         root.rmdir()
+
+
+def test_wav_recordings_are_stored_and_served_as_audio_wav(admin):
+    """The test page now records plain 16 kHz WAV (plays in every browser); the server must keep it intact."""
+    import struct
+    pcm = b"\x00\x10" * 3200
+    wav = b"RIFF" + struct.pack("<I", 36 + len(pcm)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, 16000, 32000, 2, 16) + b"data" + struct.pack("<I", len(pcm)) + pcm
+    o, ap, a = approved_app(admin)
+    publish(admin, a)
+    s = make_schedule(admin, a)
+    att = accepted_start(ap, s)
+    rs = qs(att, "repeat_sentence")[0]
+    ap.post(f"/api/attempts/{att['id']}/questions/{rs['id']}/play", headers=sess(att))
+    up = ap.post(f"/api/attempts/{att['id']}/questions/{rs['id']}/recording", headers=sess(att), files={"file": ("answer.wav", wav, "audio/wav")}, data={"duration_ms": "200"})
+    assert up.status_code in (200, 201), up.text
+    r = admin.get(f"/api/recordings/{up.json()['id']}/file")
+    assert r.status_code == 200 and r.content == wav and r.headers["content-type"] == "audio/wav"

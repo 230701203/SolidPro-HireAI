@@ -7,7 +7,7 @@ import { Alert, Button, Card, ErrorState, PageHeader, Spinner } from "@/componen
 import CameraPreview from "@/components/CameraPreview";
 import { cameraSupported, useCamera } from "@/proctoring/camera";
 import { FACE_WARNINGS, type FaceState } from "@/proctoring/faceMonitor";
-import { micProblem, recorderType, speak } from "@/utils/speech";
+import { canRecordAudio, makeRecorder, micProblem, speak, type AnswerRecorder } from "@/utils/speech";
 import type { MockScore, MockTest } from "@/types";
 
 type Phase = "intro" | "run" | "result";
@@ -18,7 +18,7 @@ function SentencePractice({ sentence, seconds }: { sentence: string; seconds: nu
   const [left, setLeft] = useState(seconds);
   const [url, setUrl] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
-  const rec = useRef<MediaRecorder | null>(null);
+  const rec = useRef<AnswerRecorder | null>(null);
   const timer = useRef<number | null>(null);
 
   const stop = useCallback(() => {
@@ -30,15 +30,15 @@ function SentencePractice({ sentence, seconds }: { sentence: string; seconds: nu
 
   const record = async () => {
     setMsg(null);
-    if (typeof MediaRecorder === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+    if (!canRecordAudio() || !navigator.mediaDevices?.getUserMedia) {
       setMsg(window.isSecureContext === false ? "Recording only works on a secure page (https, or localhost)." : "This browser cannot record audio. Use a current Chrome, Edge, Firefox or Safari.");
       return;
     }
     let stream: MediaStream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { setMsg(micProblem(e)); return; }
     const chunks: Blob[] = [];
-    let r: MediaRecorder;
-    try { const type = recorderType(); r = type ? new MediaRecorder(stream, { mimeType: type }) : new MediaRecorder(stream); } catch {
+    let r: AnswerRecorder;
+    try { r = makeRecorder(stream); } catch {
       stream.getTracks().forEach((t) => t.stop()); setMsg("Your browser could not start recording. Try another browser."); return;
     }
     const startedAt = Date.now();
@@ -47,7 +47,7 @@ function SentencePractice({ sentence, seconds }: { sentence: string; seconds: nu
     r.onstop = () => {
       stream.getTracks().forEach((t) => t.stop());
       setRecording(false);
-      const blob = new Blob(chunks, { type: r.mimeType || "audio/webm" });
+      const blob = new Blob(chunks, { type: r.mimeType || "audio/wav" });
       if (blob.size < 500 || Date.now() - startedAt < 500) { setMsg("Nothing was recorded. Check your microphone is on, press Record, and speak before pressing Stop."); return; }
       setUrl(URL.createObjectURL(blob));
     };

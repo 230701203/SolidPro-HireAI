@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { canRecordAudio } from "@/utils/speech";
 import { Link } from "react-router-dom";
 import { CheckCircle2, CircleDashed, Loader2, TriangleAlert, XCircle } from "lucide-react";
 import { Button, Card, PageHeader } from "@/components/ui";
@@ -48,7 +49,7 @@ export default function SystemCheckPage() {
   const checkBrowser = useCallback(() => {
     const missing: string[] = [];
     if (!cameraSupported()) missing.push("camera and microphone access (use a current Chrome, Edge, Firefox or Safari, over a secure https page)");
-    if (typeof MediaRecorder === "undefined") missing.push("audio recording (needed for speaking questions)");
+    if (!canRecordAudio()) missing.push("audio recording (needed for speaking questions)");
     if (!audioCtor()) missing.push("audio playback");
     setBrowser({ result: missing.length ? "fail" : "pass", missing });
   }, []);
