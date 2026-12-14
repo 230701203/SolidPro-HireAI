@@ -58,8 +58,8 @@ describe("calendar page", () => {
   ];
   let notes: CalendarNote[] = [];
   const mount = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ToastProvider><MemoryRouter><CalendarPage /></MemoryRouter></ToastProvider></QueryClientProvider>);
-  const wrap = () => {
-    notes = [];
+  const wrap = (initial: CalendarNote[] = []) => {
+    notes = initial;
     vi.spyOn(api, "get").mockImplementation(async (url: string) => ({ data: url.includes("/notes") ? notes : events }));
     return mount();
   };
@@ -122,5 +122,26 @@ describe("calendar page", () => {
     await userEvent.click(screen.getByRole("button", { name: "Delete note" }));
     expect(del).toHaveBeenCalledWith("/calendar/notes/7");
     await vi.waitFor(() => expect(screen.queryByText("Follow up with Jane")).toBeNull());
+  });
+
+  it("edits an existing note in place, and can cancel", async () => {
+    wrap([{ id: 7, note_date: "2026-12-02", body: "Follow up with Jane", created_at: "2026-12-02T10:00:00Z" }]);
+    const patch = vi.spyOn(api, "patch").mockImplementation(async (_u: string, body: unknown) => {
+      notes = [{ ...notes[0], body: (body as { body: string }).body }];
+      return { data: notes[0] };
+    });
+    await screen.findByText("Follow up with Jane");
+    await userEvent.click(screen.getByRole("button", { name: "Edit note" }));
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByText("Follow up with Jane")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Edit note" }));
+    const box = screen.getByRole("textbox", { name: "Edit note" });
+    expect(box).toHaveValue("Follow up with Jane");
+    await userEvent.clear(box);
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    await userEvent.type(box, "Call Jane on Monday");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(patch).toHaveBeenCalledWith("/calendar/notes/7", { body: "Call Jane on Monday" });
+    expect(await screen.findByText("Call Jane on Monday")).toBeInTheDocument();
   });
 });

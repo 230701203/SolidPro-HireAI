@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, StickyNote, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pencil, StickyNote, Trash2 } from "lucide-react";
 import { api, errorMessage } from "@/services/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { Badge, Button, Card, EmptyState, ErrorState, PageHeader, Spinner, Textarea } from "@/components/ui";
@@ -32,6 +32,13 @@ function DayNotes({ day, notes }: { day: string; notes: CalendarNote[] }) {
     onSuccess: () => void refresh(),
     onError: (e) => toast.error(errorMessage(e)),
   });
+  const [editing, setEditing] = useState<number | null>(null);
+  const [draft, setDraft] = useState("");
+  const save = useMutation({
+    mutationFn: async (id: number) => (await api.patch<CalendarNote>(`/calendar/notes/${id}`, { body: draft })).data,
+    onSuccess: () => { setEditing(null); void refresh(); },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
   const mine = notes.filter((n) => n.note_date === day);
   return (
     <div className="mt-5 border-t border-slate-200 pt-4">
@@ -39,9 +46,24 @@ function DayNotes({ day, notes }: { day: string; notes: CalendarNote[] }) {
       {mine.length > 0 && (
         <ul className="mb-3 space-y-2">
           {mine.map((n) => (
-            <li key={n.id} className="flex items-start justify-between gap-2 rounded-lg bg-amber-50 p-2.5 text-sm text-slate-800">
-              <span className="min-w-0 whitespace-pre-wrap break-words">{n.body}</span>
-              <button type="button" aria-label="Delete note" disabled={remove.isPending} onClick={() => remove.mutate(n.id)} className="shrink-0 rounded p-1 text-slate-500 hover:bg-amber-100 hover:text-red-700"><Trash2 className="size-4" aria-hidden /></button>
+            <li key={n.id} className="rounded-lg bg-amber-50 p-2.5 text-sm text-slate-800">
+              {editing === n.id ? (
+                <form onSubmit={(e) => { e.preventDefault(); if (draft.trim()) save.mutate(n.id); }}>
+                  <Textarea aria-label="Edit note" rows={3} maxLength={1000} autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} />
+                  <div className="mt-2 flex justify-end gap-2">
+                    <Button type="button" size="sm" variant="secondary" onClick={() => setEditing(null)}>Cancel</Button>
+                    <Button type="submit" size="sm" disabled={!draft.trim() || save.isPending}>Save</Button>
+                  </div>
+                </form>
+              ) : (
+                <div className="flex items-start justify-between gap-2">
+                  <span className="min-w-0 whitespace-pre-wrap break-words">{n.body}</span>
+                  <span className="flex shrink-0">
+                    <button type="button" aria-label="Edit note" onClick={() => { setEditing(n.id); setDraft(n.body); }} className="rounded p-1 text-slate-500 hover:bg-amber-100 hover:text-slate-900"><Pencil className="size-4" aria-hidden /></button>
+                    <button type="button" aria-label="Delete note" disabled={remove.isPending} onClick={() => remove.mutate(n.id)} className="rounded p-1 text-slate-500 hover:bg-amber-100 hover:text-red-700"><Trash2 className="size-4" aria-hidden /></button>
+                  </span>
+                </div>
+              )}
             </li>
           ))}
         </ul>

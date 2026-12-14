@@ -17,6 +17,18 @@ class CalendarEvent(BaseModel):
     detail: str | None = None  # mode, location or similar one-liner
 
 
+class CalendarNoteUpdate(BaseModel):
+    body: str = Field(max_length=1000)
+
+    @field_validator("body")
+    @classmethod
+    def _not_blank(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("Write something first.")
+        return v
+
+
 class CalendarNoteCreate(BaseModel):
     note_date: date
     body: str = Field(max_length=1000)

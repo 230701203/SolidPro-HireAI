@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from app.api.dependencies.auth import CurrentUser, DbSession
 from app.core.errors import AppError
 from app.models import CalendarNote
-from app.schemas.calendar import CalendarEvent, CalendarNoteCreate, CalendarNoteOut
+from app.schemas.calendar import CalendarEvent, CalendarNoteCreate, CalendarNoteOut, CalendarNoteUpdate
 from app.services import calendar_service
 
 router = APIRouter(prefix="/calendar", tags=["Calendar"])
@@ -41,6 +41,17 @@ def add_note(payload: CalendarNoteCreate, user: CurrentUser, db: DbSession):
         raise AppError(422, "too_many_notes", f"A day can hold at most {MAX_NOTES_PER_DAY} notes. Delete one first.")
     note = CalendarNote(user_id=user.id, note_date=payload.note_date, body=payload.body)
     db.add(note)
+    db.commit()
+    db.refresh(note)
+    return note
+
+
+@router.patch("/notes/{note_id}", response_model=CalendarNoteOut)
+def edit_note(note_id: int, payload: CalendarNoteUpdate, user: CurrentUser, db: DbSession):
+    note = db.get(CalendarNote, note_id)
+    if note is None or note.user_id != user.id:  # someone else's note looks exactly like a missing one
+        raise AppError(404, "not_found", "That note does not exist.")
+    note.body = payload.body
     db.commit()
     db.refresh(note)
     return note

@@ -140,6 +140,11 @@ def test_notes_are_private_to_their_author_and_validated(admin):
     assert other.get("/api/calendar/notes", params=window).json() == []  # nobody else sees them
     assert admin.get("/api/calendar/notes", params=window).json() == []
     nid = r.json()["id"]
+    assert other.patch(f"/api/calendar/notes/{nid}", json={"body": "hijack"}).status_code == 404
+    e = me.patch(f"/api/calendar/notes/{nid}", json={"body": "  Call HR on Monday  "})
+    assert e.status_code == 200 and e.json()["body"] == "Call HR on Monday" and e.json()["note_date"] == day
+    assert me.patch(f"/api/calendar/notes/{nid}", json={"body": "  "}).status_code == 422
+    assert me.patch(f"/api/calendar/notes/{nid}", json={"body": "x" * 1001}).status_code == 422
     assert other.delete(f"/api/calendar/notes/{nid}").status_code == 404  # not yours looks like missing
     assert me.delete(f"/api/calendar/notes/{nid}").status_code == 204
     assert [n["body"] for n in me.get("/api/calendar/notes", params=window).json()] == ["Tomorrow"]
