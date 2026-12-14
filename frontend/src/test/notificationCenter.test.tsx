@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -40,5 +40,32 @@ describe("notification centre", () => {
     expect(screen.getByText("Assessment completed")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Dismiss" }));
     expect(screen.queryByText("Assessment completed")).not.toBeInTheDocument();
+  });
+
+  it("shows everything missed while away as a stack after signing in, fans it out, and opens one", async () => {
+    sessionStorage.clear();
+    vi.spyOn(api, "get").mockImplementation(async (url: string) => {
+      if (url.endsWith("unread-count")) return { data: { count: 3 } } as never;
+      return { data: { items: [mk(3, { type: "result_released" }), mk(2), mk(1)], total: 3, page: 1, pages: 1, page_size: 50 } } as never;
+    });
+    const user = userEvent.setup();
+    render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><NotificationPopups userId={5} /></MemoryRouter></QueryClientProvider>);
+    expect(await screen.findByText("Title 3")).toBeVisible(); // newest in front
+    expect(screen.queryByText("Title 1")).toBeNull(); // the rest are folders behind it
+    await user.click(screen.getByRole("button", { name: /Show all 3 notifications/ }));
+    const list = within(screen.getByRole("dialog", { name: "Notifications you missed" }));
+    expect(list.getAllByRole("listitem")).toHaveLength(3);
+    await user.click(list.getByRole("button", { name: "Dismiss Title 2" }));
+    expect(list.getAllByRole("listitem")).toHaveLength(2);
+    await user.click(list.getByRole("button", { name: "Mark all read" }));
+    expect(api.post).toHaveBeenCalledWith("/notifications/read-all");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("does not show the catch-up stack again on a reload within the same sign-in", async () => {
+    sessionStorage.setItem("notif-catchup-5", "1");
+    render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><NotificationPopups userId={5} /></MemoryRouter></QueryClientProvider>);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(screen.queryByRole("status")).toBeNull();
   });
 });

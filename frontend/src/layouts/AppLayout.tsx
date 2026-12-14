@@ -379,7 +379,7 @@ export default function AppLayout() {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <NotificationPopups />
+        <NotificationPopups userId={user?.id} />
         <OfflineBanner />
         <header className="flex h-[68px] shrink-0 items-center gap-3 border-b border-slate-200/70 bg-white px-4 sm:px-6">
           <button

@@ -38,6 +38,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const expired = () => {
       queryClient.clear();
+      try { Object.keys(sessionStorage).filter((k) => k.startsWith("notif-catchup-")).forEach((k) => sessionStorage.removeItem(k)); } catch { /* ignore */ }
       setUser(null);
     };
     const mustChange = () => void refresh();
