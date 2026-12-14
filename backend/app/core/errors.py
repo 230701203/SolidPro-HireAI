@@ -3,6 +3,7 @@ import logging
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import ProgrammingError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 logger = logging.getLogger("hireai")
@@ -66,4 +67,9 @@ def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(Exception)
     async def _unhandled(_: Request, exc: Exception):
         logger.exception("Unhandled error", exc_info=exc)
+        if isinstance(exc, ProgrammingError) and type(getattr(exc, "orig", None)).__name__ in ("UndefinedColumn", "UndefinedTable"):
+            return JSONResponse(status_code=503, content=_body(
+                "database_outdated",
+                "The database is behind this version of the application. Ask an administrator to run `alembic upgrade head` in the backend folder, then restart the server.",
+            ))
         return JSONResponse(status_code=500, content=_body("server_error", "Something went wrong on our side."))

@@ -8,6 +8,7 @@ from sqlalchemy import text
 
 from app.api.router import api_router
 from app.core.config import get_settings
+from app.core.schema_check import schema_state, warn_if_outdated
 from app.core.errors import register_error_handlers
 from app.database import SessionLocal
 
@@ -40,6 +41,12 @@ async def lifespan(_app: FastAPI):
     on all but one, or move `attempt_service.sweep` to a cron job.
     """
     s = get_settings()
+    if s.environment != "test":
+        try:
+            with SessionLocal() as db:
+                warn_if_outdated(db.connection())
+        except Exception:  # the database may simply be down; /api/health reports that
+            pass
     task = asyncio.create_task(_sweeper_loop(max(15, s.sweeper_interval_seconds))) if s.sweeper_enabled and s.environment != "test" else None
     try:
         yield
@@ -84,7 +91,8 @@ def create_app() -> FastAPI:
     def health():
         with SessionLocal() as db:
             db.execute(text("select 1"))
-        return {"status": "ok"}
+            state, _, _ = schema_state(db.connection())
+        return {"status": "ok", "schema": state}
 
     return app
 
