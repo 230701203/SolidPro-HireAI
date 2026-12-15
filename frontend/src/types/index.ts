@@ -636,3 +636,7 @@ export interface ReferralPublic {
 export interface MockQuestion { id: string; section: "mcq" | "aptitude"; text: string; options: string[] }
 export interface MockTest { questions: MockQuestion[]; sentences: string[]; record_seconds: number }
 export interface MockScore { score: number; total: number; sections: Record<string, { score: number; total: number }> }
+
+export interface StaffOption { user_id: number; full_name: string; email: string; role: string }
+export interface WatcherItem { user_id: number; notify: boolean }
+export interface WatchersData { watchers: WatcherItem[]; staff: StaffOption[] }

@@ -6,10 +6,11 @@ from app.api.dependencies.auth import AdminUser, ApplicantUser, DbSession, Revie
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.rate_limit import rate_limit
-from app.models import CandidateProfile, JobApplication, User
+from app.models import AccountStatus, ApplicantWatcher, CandidateProfile, JobApplication, Role, User
 from app.schemas.common import make_page
 from app.schemas.recruitment import ApplicantListItem, ProfileIn, ProfileOut, ResumeOut
-from app.services import access, applicant_pdf, audit_service, profile_service
+from app.schemas.watchers import StaffOption, WatcherItem, WatchersIn, WatchersOut
+from app.services import access, notification_service, applicant_pdf, audit_service, profile_service
 
 router = APIRouter(prefix="/applicants", tags=["Applicants"])
 
@@ -125,3 +126,51 @@ def applicant_pdf_download(candidate_id: int, request: Request, user: AdminUser,
     db.commit()
     return Response(data, media_type="application/pdf", headers={
         "Content-Disposition": f'attachment; filename="applicant-{cp.id}.pdf"', "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
+
+
+# ------------------------------------------------------------------ who monitors an applicant
+
+
+def _watchers_out(db, candidate_id: int) -> WatchersOut:
+    staff = db.scalars(select(User).where(User.role.in_([Role.ADMIN, Role.EMPLOYEE]), User.status == AccountStatus.ACTIVE).order_by(User.full_name, User.id)).all()
+    rows = db.execute(select(ApplicantWatcher.user_id, ApplicantWatcher.notify).where(ApplicantWatcher.candidate_id == candidate_id)).all()
+    return WatchersOut(
+        watchers=[WatcherItem(user_id=uid, notify=n) for uid, n in rows],
+        staff=[StaffOption(user_id=u.id, full_name=u.full_name, email=u.email, role=u.role.value) for u in staff],
+    )
+
+
+@router.get("/{candidate_id}/watchers", response_model=WatchersOut)
+def get_watchers(candidate_id: int, user: AdminUser, db: DbSession):
+    if db.get(CandidateProfile, candidate_id) is None:
+        raise AppError(404, "not_found", "Applicant not found.")
+    return _watchers_out(db, candidate_id)
+
+
+@router.put("/{candidate_id}/watchers", response_model=WatchersOut)
+def set_watchers(candidate_id: int, data: WatchersIn, request: Request, user: AdminUser, db: DbSession):
+    """Replace the set of staff monitoring this applicant. Only those with notify=true are alerted about them."""
+    cp = db.get(CandidateProfile, candidate_id)
+    if cp is None:
+        raise AppError(404, "not_found", "Applicant not found.")
+    wanted = {w.user_id: w.notify for w in data.watchers}
+    valid = set(db.scalars(select(User.id).where(User.id.in_(list(wanted)), User.role.in_([Role.ADMIN, Role.EMPLOYEE]), User.status == AccountStatus.ACTIVE)).all()) if wanted else set()
+    if set(wanted) - valid:
+        raise AppError(422, "invalid_staff", "Only active admins and employees can monitor an applicant.")
+    existing = {w.user_id: w for w in db.scalars(select(ApplicantWatcher).where(ApplicantWatcher.candidate_id == candidate_id)).all()}
+    for uid, w in existing.items():
+        if uid not in wanted:
+            db.delete(w)
+    applicant = db.get(User, cp.user_id)
+    for uid, notify in wanted.items():
+        if uid in existing:
+            existing[uid].notify = notify
+        else:
+            db.add(ApplicantWatcher(candidate_id=candidate_id, user_id=uid, notify=notify, added_by=user.id))
+            if uid != user.id:
+                notification_service.notify(db, uid, "applicant_assigned", "You are monitoring an applicant",
+                                            f"{user.full_name} asked you to monitor {applicant.full_name if applicant else 'an applicant'}.", "/applications")
+    audit_service.log_action(db, "applicant.watchers_updated", actor=user, entity_type="candidate_profile", entity_id=candidate_id, request=request,
+                             details={"watchers": sorted(wanted), "notify": sorted(u for u, n in wanted.items() if n)})
+    db.commit()
+    return _watchers_out(db, candidate_id)

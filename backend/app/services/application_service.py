@@ -31,6 +31,7 @@ from app.services import (
     notification_service,
     profile_service,
     referral_service,
+    watcher_service,
 )
 from app.services.opening_service import is_open
 
@@ -88,8 +89,10 @@ def reviewers_for(db: Session, opening_id: int) -> list[User]:
 
 
 def _notify_reviewers(db: Session, opening: JobOpening, type_: str, title: str, message: str, app_id: int) -> None:
-    for u in reviewers_for(db, opening.id):
-        notification_service.notify(db, u.id, type_, title, message, f"/applications/{app_id}")
+    app = db.get(JobApplication, app_id)
+    ids = watcher_service.recipients(db, app.candidate_id if app else None, [u.id for u in reviewers_for(db, opening.id)])
+    for uid in ids:
+        notification_service.notify(db, uid, type_, title, message, f"/applications/{app_id}")
 
 
 # ------------------------------------------------------------------ applicant actions

@@ -49,7 +49,7 @@ from app.schemas.scheduling import (
     TakeQuestion,
     TakeSection,
 )
-from app.services import access, application_service, audit_service, evaluation_service, notification_service, scheduling_service as sched, storage_service
+from app.services import access, application_service, audit_service, evaluation_service, notification_service, scheduling_service as sched, storage_service, watcher_service
 
 MCQ_KINDS = ("mcq", "aptitude")
 MAX_EVENTS_PER_ATTEMPT = 500
@@ -121,10 +121,10 @@ def _finish(db: Session, att: TestAttempt, sch: AssessmentSchedule, reason: str,
     db.flush()
     evaluation_service.evaluate_attempt(db, att, sch)  # objective scoring now; speech is processed in the background
     audit_service.log_action(db, "attempt.submitted", actor=actor, entity_type="test_attempt", entity_id=att.id, request=request, details={"reason": reason})
-    if sch.created_by:
-        app = application_service.get_application(db, sch.application_id)
-        cand = application_service.applicant_user(db, app)
-        notification_service.notify(db, sch.created_by, "test_submitted", "Assessment submitted",
+    app = application_service.get_application(db, sch.application_id)
+    cand = application_service.applicant_user(db, app)
+    for uid in watcher_service.recipients(db, app.candidate_id, [sch.created_by] if sch.created_by else []):
+        notification_service.notify(db, uid, "test_submitted", "Assessment submitted",
                                     f"{cand.full_name} submitted the online assessment ({'time ran out' if reason == 'timeout' else 'manual submit'}).", f"/schedules/{sch.id}")
 
 

@@ -56,7 +56,7 @@ from app.schemas.scheduling import (
     ScheduleListItem,
     ScheduleUpdate,
 )
-from app.services import access, application_service, audit_service, email_service, notification_service
+from app.services import access, application_service, audit_service, email_service, notification_service, watcher_service
 
 OPEN_RESCHEDULE = (RescheduleStatus.PENDING, RescheduleStatus.ALTERNATIVE_SUGGESTED)
 
@@ -547,10 +547,19 @@ def accept(db: Session, user: User, sch: AssessmentSchedule, request: Request) -
     sch.status, sch.accepted_at = ScheduleStatus.ACCEPTED, utcnow()
     log_event(db, sch, "accepted", actor=user)
     audit_service.log_action(db, "schedule.accepted", actor=user, entity_type="assessment_schedule", entity_id=sch.id, request=request)
-    if sch.created_by:
-        notification_service.notify(db, sch.created_by, "test_accepted", "Assessment accepted", f"{user.full_name} accepted the assessment invitation.", f"/schedules/{sch.id}")
+    for uid in _staff_to_tell(db, sch):
+        notification_service.notify(db, uid, "test_accepted", "Assessment accepted", f"{user.full_name} accepted the assessment invitation.", f"/schedules/{sch.id}")
     db.commit()
     return sch
+
+
+def _staff_to_tell(db: Session, sch: AssessmentSchedule, include_admins: bool = False) -> list[int]:
+    """Who hears about this schedule: the chosen watchers of the applicant, else whoever scheduled it (and admins if asked)."""
+    app = application_service.get_application(db, sch.application_id)
+    default = [sch.created_by] if sch.created_by else []
+    if include_admins:
+        default += [u.id for u in notification_service.active_admins(db)]
+    return watcher_service.recipients(db, app.candidate_id, default)
 
 
 def request_reschedule(db: Session, user: User, sch: AssessmentSchedule, data: RescheduleIn, request: Request) -> AssessmentSchedule:
@@ -564,8 +573,7 @@ def request_reschedule(db: Session, user: User, sch: AssessmentSchedule, data: R
     db.flush()
     log_event(db, sch, "reschedule_requested", actor=user, details={"request_id": rr.id})
     audit_service.log_action(db, "schedule.reschedule_requested", actor=user, entity_type="assessment_schedule", entity_id=sch.id, request=request, details={"request_id": rr.id})
-    targets = [sch.created_by] if sch.created_by else []
-    for t in {*targets, *(u.id for u in notification_service.active_admins(db))}:
+    for t in _staff_to_tell(db, sch, include_admins=True):
         notification_service.notify(db, t, "reschedule_requested", "Reschedule requested", f"{user.full_name} asked to reschedule their assessment: {data.reason}", f"/schedules/{sch.id}")
     db.commit()
     return sch
@@ -591,8 +599,8 @@ def respond_alternative(db: Session, user: User, sch: AssessmentSchedule, reques
         rr.status = RescheduleStatus.ALTERNATIVE_DECLINED
     log_event(db, sch, f"reschedule_{rr.status.value}", actor=user, details={"request_id": rr.id})
     audit_service.log_action(db, f"schedule.alternative_{'accepted' if accept_it else 'declined'}", actor=user, entity_type="assessment_schedule", entity_id=sch.id, request=request)
-    if sch.created_by:
-        notification_service.notify(db, sch.created_by, "reschedule_response", "Suggested time answered",
+    for uid in _staff_to_tell(db, sch):
+        notification_service.notify(db, uid, "reschedule_response", "Suggested time answered",
                                     f"{user.full_name} {'accepted' if accept_it else 'declined'} the suggested time.", f"/schedules/{sch.id}")
     db.commit()
     return sch

@@ -19,7 +19,7 @@ afterEach(() => { vi.restoreAllMocks(); role = "admin"; });
 
 describe("Applicant details and PDF", () => {
   it("opens the applicant's profile by account id and downloads the PDF", async () => {
-    const get = vi.spyOn(api, "get").mockImplementation(async (url: string) => (url.endsWith("/pdf") ? { data: new Blob(["%PDF-"]) } : { data: { candidate_id: 7, full_name: "Asha Rao", email: "a@x.com" } }) as never);
+    const get = vi.spyOn(api, "get").mockImplementation(async (url: string) => (url.endsWith("/pdf") ? { data: new Blob(["%PDF-"]) } : url.endsWith("/watchers") ? { data: { watchers: [], staff: [] } } : { data: { candidate_id: 7, full_name: "Asha Rao", email: "a@x.com" } }) as never);
     URL.createObjectURL = vi.fn(() => "blob:x"); URL.revokeObjectURL = vi.fn();
     wrap(<ApplicantDetailsDialog userId={42} name="Asha Rao" onClose={() => {}} />);
     expect(await screen.findByText("profile of a@x.com")).toBeInTheDocument();
