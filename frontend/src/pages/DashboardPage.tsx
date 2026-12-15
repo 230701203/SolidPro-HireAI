@@ -114,7 +114,7 @@ function AdminDashboard({ d }: { d: DashboardSummary }) {
         <StatCard label="Total applicants" hint="Registered candidates" value={c.total_applicants} icon={Users} to="/admin/users?role=applicant" />
         <StatCard label="Active employees" hint="Can sign in now" value={c.total_employees} icon={UserCheck} to="/admin/users?role=employee&status=active" />
         <StatCard label="Pending approvals" hint="Awaiting your decision" value={c.pending_employee_approvals} icon={UserCog} tone="amber" to="/admin/users?role=employee&status=pending_approval" />
-        <StatCard label="Suspended / deactivated" hint="Cannot sign in" value={c.suspended_accounts} icon={ShieldCheck} tone="red" to="/admin/users?status=suspended" />
+        <StatCard label="Suspended / deactivated" hint="Cannot sign in" value={c.suspended_accounts} icon={ShieldCheck} tone="red" to="/admin/users?status=suspended,deactivated" />
       </div>
       <div className={`mt-4 ${FOUR}`}>
         <StatCard label="Total openings" hint="Draft, published and closed" value={c.total_openings} icon={Briefcase} to="/openings" tone="slate" />
