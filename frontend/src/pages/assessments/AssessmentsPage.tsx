@@ -7,8 +7,8 @@ import { formatDate } from "@/utils/format";
 import type { AssessmentListItem, Page } from "@/types";
 
 export function AssessmentStatusBadge({ status, version, unapproved }: { status: "draft" | "approved"; version: number | null; unapproved?: boolean }) {
-  if (status === "approved") return <Badge tone="green">Approved{version ? ` v${version}` : ""}</Badge>;
-  return <Badge tone="amber">{unapproved || version ? `Draft (changes since v${version})` : "Draft, not approved"}</Badge>;
+  if (status === "approved") return <Badge tone="green">Approved</Badge>;
+  return <Badge tone="amber">{unapproved || version ? "Draft (changes since approval)" : "Draft, not approved"}</Badge>;
 }
 
 export default function AssessmentsPage() {
