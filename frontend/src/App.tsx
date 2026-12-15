@@ -25,7 +25,6 @@ const SettingsPage = lazy(() => import("@/pages/admin/SettingsPage"));
 const OpeningsPage = lazy(() => import("@/pages/recruitment/OpeningsPage"));
 const OpeningFormPage = lazy(() => import("@/pages/recruitment/OpeningFormPage"));
 const OpeningDetailPage = lazy(() => import("@/pages/recruitment/OpeningDetailPage"));
-const ApplicantDetailPage = lazy(() => import("@/pages/recruitment/ApplicantDetailPage"));
 const ApplicationsPage = lazy(() => import("@/pages/recruitment/ApplicationsPage"));
 const ApplicationReviewPage = lazy(() => import("@/pages/recruitment/ApplicationReviewPage"));
 const AssessmentsPage = lazy(() => import("@/pages/assessments/AssessmentsPage"));
@@ -130,8 +129,7 @@ export default function App() {
                 <Route path="/schedules/:id" element={<ScheduleDetailPage />} />
               </Route>
               <Route element={<ProtectedRoute permission="review_applications" />}>
-                <Route path="/applicants" element={<Navigate to="/applications?group=applicant" replace />} />
-                <Route path="/applicants/:id" element={<ApplicantDetailPage />} />
+                <Route path="/applicants" element={<Navigate to="/applications" replace />} />
                 <Route path="/applications" element={<ApplicationsPage />} />
                 <Route path="/applications/:id" element={<ApplicationReviewPage />} />
               </Route>

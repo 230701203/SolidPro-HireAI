@@ -46,12 +46,13 @@ describe("merged user management", () => {
     expect(m.queryByRole("menuitem", { name: "Permissions" })).toBeNull();
   });
 
-  it("offers Permissions for an active employee but no employee actions for an applicant", async () => {
+  it("offers Permissions for an active employee but only View details for an applicant", async () => {
     wrap();
     expect(within(await openMenu("Ed Active")).getByRole("menuitem", { name: "Permissions" })).toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
     const m = within(await openMenu("Anna Applicant"));
-    expect(m.queryByRole("menuitem", { name: /Approve|Permissions|View details/ })).toBeNull();
+    expect(m.queryByRole("menuitem", { name: /Approve|Permissions/ })).toBeNull();
+    expect(m.getByRole("menuitem", { name: "View details" })).toBeInTheDocument();
     expect(m.getByRole("menuitem", { name: "Suspend" })).toBeInTheDocument();
   });
 

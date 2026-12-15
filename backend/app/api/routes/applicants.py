@@ -93,6 +93,17 @@ def staff_can_view_candidate(db, user: User, candidate_id: int) -> bool:
     return db.scalar(select(JobApplication.id).where(JobApplication.candidate_id == candidate_id, JobApplication.opening_id.in_(scope)).limit(1)) is not None
 
 
+@router.get("/by-user/{user_id}", response_model=ProfileOut)
+def applicant_by_user(user_id: int, request: Request, user: AdminUser, db: DbSession):
+    """Admin-only: an applicant's profile looked up by account id (used by User management)."""
+    cp = db.scalar(select(CandidateProfile).where(CandidateProfile.user_id == user_id))
+    if cp is None:
+        raise AppError(404, "not_found", "Applicant not found.")
+    audit_service.log_action(db, "applicant.viewed", actor=user, entity_type="candidate_profile", entity_id=cp.id, request=request)
+    db.commit()
+    return profile_service.build_profile(db, cp)
+
+
 @router.get("/{candidate_id}", response_model=ProfileOut)
 def applicant_detail(candidate_id: int, request: Request, user: ReviewApplications, db: DbSession):
     cp = db.get(CandidateProfile, candidate_id)
