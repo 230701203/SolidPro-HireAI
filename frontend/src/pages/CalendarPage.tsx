@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Pencil, StickyNote, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Globe, Pencil, StickyNote, Trash2 } from "lucide-react";
 import { api, errorMessage } from "@/services/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { Badge, Button, Card, EmptyState, ErrorState, PageHeader, Spinner, Textarea } from "@/components/ui";
@@ -16,15 +16,19 @@ const KINDS: Record<CalendarKind, { label: string; chip: string; dot: string }> 
   deadline: { label: "Application deadlines", chip: "bg-amber-50 text-amber-800", dot: "bg-amber-500" },
   reschedule: { label: "Reschedule requests", chip: "bg-red-50 text-red-700", dot: "bg-red-500" },
 };
-/** Private notes for the selected day: write one, see the day's notes, delete your own. */
+/** Notes for the selected day: your own, plus (for admins and employees) the ones colleagues posted as public. */
 function DayNotes({ day, notes }: { day: string; notes: CalendarNote[] }) {
+  const { user } = useAuth();
+  const staff = user?.role === "admin" || user?.role === "employee";
+  const [isPublic, setIsPublic] = useState(false);
+  const [draftPublic, setDraftPublic] = useState(false);
   const qc = useQueryClient();
   const toast = useToast();
   const [text, setText] = useState("");
   const refresh = () => qc.invalidateQueries({ queryKey: ["calendar-notes"] });
   const add = useMutation({
-    mutationFn: async () => (await api.post<CalendarNote>("/calendar/notes", { note_date: day, body: text })).data,
-    onSuccess: () => { setText(""); void refresh(); },
+    mutationFn: async () => (await api.post<CalendarNote>("/calendar/notes", { note_date: day, body: text, is_public: staff && isPublic })).data,
+    onSuccess: () => { setText(""); setIsPublic(false); void refresh(); },
     onError: (e) => toast.error(errorMessage(e)),
   });
   const remove = useMutation({
@@ -35,14 +39,14 @@ function DayNotes({ day, notes }: { day: string; notes: CalendarNote[] }) {
   const [editing, setEditing] = useState<number | null>(null);
   const [draft, setDraft] = useState("");
   const save = useMutation({
-    mutationFn: async (id: number) => (await api.patch<CalendarNote>(`/calendar/notes/${id}`, { body: draft })).data,
+    mutationFn: async (id: number) => (await api.patch<CalendarNote>(`/calendar/notes/${id}`, { body: draft, ...(staff ? { is_public: draftPublic } : {}) })).data,
     onSuccess: () => { setEditing(null); void refresh(); },
     onError: (e) => toast.error(errorMessage(e)),
   });
   const mine = notes.filter((n) => n.note_date === day);
   return (
     <div className="mt-5 border-t border-slate-200 pt-4">
-      <h4 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-slate-900"><StickyNote className="size-4 text-amber-600" aria-hidden /> My notes</h4>
+      <h4 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-slate-900"><StickyNote className="size-4 text-amber-600" aria-hidden /> Notes</h4>
       {mine.length > 0 && (
         <ul className="mb-3 space-y-2">
           {mine.map((n) => (
@@ -50,6 +54,7 @@ function DayNotes({ day, notes }: { day: string; notes: CalendarNote[] }) {
               {editing === n.id ? (
                 <form onSubmit={(e) => { e.preventDefault(); if (draft.trim()) save.mutate(n.id); }}>
                   <Textarea aria-label="Edit note" rows={3} maxLength={1000} autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} />
+                  {staff && <label className="mt-2 flex items-center gap-2 text-xs text-slate-700"><input type="checkbox" checked={draftPublic} onChange={(e) => setDraftPublic(e.target.checked)} /> Public: every admin and employee can read it</label>}
                   <div className="mt-2 flex justify-end gap-2">
                     <Button type="button" size="sm" variant="secondary" onClick={() => setEditing(null)}>Cancel</Button>
                     <Button type="submit" size="sm" disabled={!draft.trim() || save.isPending}>Save</Button>
@@ -57,10 +62,13 @@ function DayNotes({ day, notes }: { day: string; notes: CalendarNote[] }) {
                 </form>
               ) : (
                 <div className="flex items-start justify-between gap-2">
-                  <span className="min-w-0 whitespace-pre-wrap break-words">{n.body}</span>
+                  <span className="min-w-0">
+                    <span className="block whitespace-pre-wrap break-words">{n.body}</span>
+                    {n.is_public && <span className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-sky-700"><Globe className="size-3" aria-hidden /> Public{n.is_mine ? "" : ` · posted by ${n.author_name ?? "a colleague"}`}</span>}
+                  </span>
                   <span className="flex shrink-0">
-                    <button type="button" aria-label="Edit note" onClick={() => { setEditing(n.id); setDraft(n.body); }} className="rounded p-1 text-slate-500 hover:bg-amber-100 hover:text-slate-900"><Pencil className="size-4" aria-hidden /></button>
-                    <button type="button" aria-label="Delete note" disabled={remove.isPending} onClick={() => remove.mutate(n.id)} className="rounded p-1 text-slate-500 hover:bg-amber-100 hover:text-red-700"><Trash2 className="size-4" aria-hidden /></button>
+                    {n.is_mine && <button type="button" aria-label="Edit note" onClick={() => { setEditing(n.id); setDraft(n.body); setDraftPublic(n.is_public); }} className="rounded p-1 text-slate-500 hover:bg-amber-100 hover:text-slate-900"><Pencil className="size-4" aria-hidden /></button>}
+                    {(n.is_mine || user?.role === "admin") && <button type="button" aria-label="Delete note" disabled={remove.isPending} onClick={() => remove.mutate(n.id)} className="rounded p-1 text-slate-500 hover:bg-amber-100 hover:text-red-700"><Trash2 className="size-4" aria-hidden /></button>}
                   </span>
                 </div>
               )}
@@ -70,8 +78,9 @@ function DayNotes({ day, notes }: { day: string; notes: CalendarNote[] }) {
       )}
       <form onSubmit={(e) => { e.preventDefault(); if (text.trim()) add.mutate(); }}>
         <Textarea aria-label="Write a note for this day" rows={3} maxLength={1000} placeholder="Write a note for this day" value={text} onChange={(e) => setText(e.target.value)} />
+        {staff && <label className="mt-2 flex items-center gap-2 text-xs text-slate-700"><input type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} /> Post as public: every admin and employee can read it</label>}
         <div className="mt-2 flex items-center justify-between gap-2">
-          <p className="text-xs text-slate-500">Only you can see your notes.</p>
+          <p className="text-xs text-slate-500">{staff && isPublic ? "Visible to all admins and employees." : "Only you can see this note."}</p>
           <Button type="submit" size="sm" disabled={!text.trim() || add.isPending}>Add note</Button>
         </div>
       </form>

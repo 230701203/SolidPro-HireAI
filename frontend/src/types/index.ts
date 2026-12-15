@@ -572,7 +572,7 @@ export interface CompareRow {
 }
 
 export type CalendarKind = "test" | "interview" | "deadline" | "reschedule";
-export interface CalendarNote { id: number; note_date: string; body: string; created_at: string }
+export interface CalendarNote { id: number; note_date: string; body: string; created_at: string; is_public: boolean; is_mine: boolean; author_name: string | null }
 export interface CalendarEvent {
   id: string; kind: CalendarKind; title: string; subtitle: string | null;
   /** ISO date-time, or YYYY-MM-DD when all_day */
