@@ -19,6 +19,7 @@ class CalendarEvent(BaseModel):
 
 class CalendarNoteUpdate(BaseModel):
     body: str = Field(max_length=1000)
+    is_public: bool | None = None  # omit to leave as it is
 
     @field_validator("body")
     @classmethod
@@ -32,6 +33,7 @@ class CalendarNoteUpdate(BaseModel):
 class CalendarNoteCreate(BaseModel):
     note_date: date
     body: str = Field(max_length=1000)
+    is_public: bool = False  # admins and employees only: shown to every admin and employee
 
     @field_validator("body")
     @classmethod
@@ -48,4 +50,7 @@ class CalendarNoteOut(BaseModel):
     id: int
     note_date: date
     body: str
+    is_public: bool = False
+    is_mine: bool = True
+    author_name: str | None = None
     created_at: datetime
