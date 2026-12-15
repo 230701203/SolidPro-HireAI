@@ -51,6 +51,19 @@ def latest_notification_id(user_id: int) -> int:
         return db.scalar(select(func.max(Notification.id)).where(Notification.user_id == user_id)) or 0
 
 
+def latest_chat_id(user_id: int) -> int:
+    """Highest chat message id in any of this user's conversations (a cheap "did anything arrive?" marker)."""
+    from sqlalchemy import or_
+
+    from app.models import ChatConversation, ChatMessage
+
+    with SessionLocal() as db:
+        return db.scalar(
+            select(func.max(ChatMessage.id)).join(ChatConversation, ChatConversation.id == ChatMessage.conversation_id)
+            .where(or_(ChatConversation.user_a_id == user_id, ChatConversation.user_b_id == user_id))
+        ) or 0
+
+
 STREAM_POLL_SECONDS = 3
 STREAM_HEARTBEAT_SECONDS = 15
 
@@ -64,9 +77,15 @@ async def stream(request: Request, user: CurrentUser):
     async def events():
         last_id = await asyncio.to_thread(latest_notification_id, user_id)  # start from "now": no replay
         yield "retry: 5000\n\n"
+        last_chat = await asyncio.to_thread(latest_chat_id, user_id)
         quiet = 0
         while not await request.is_disconnected():
             await asyncio.sleep(STREAM_POLL_SECONDS)
+            chat_id = await asyncio.to_thread(latest_chat_id, user_id)
+            if chat_id != last_chat:
+                last_chat = chat_id
+                quiet = 0
+                yield f"event: chat\ndata: {json.dumps({'last_id': chat_id})}\n\n"
             items, last_id, unread = await asyncio.to_thread(new_notifications, user_id, last_id)
             if items:
                 quiet = 0

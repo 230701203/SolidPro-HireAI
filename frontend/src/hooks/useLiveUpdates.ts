@@ -27,6 +27,7 @@ export function useLiveUpdates(enabled = true) {
       for (const n of data.items) window.dispatchEvent(new CustomEvent(LIVE_NOTIFICATION_EVENT, { detail: n }));
       void qc.invalidateQueries();
     });
+    es.addEventListener("chat", () => { void qc.invalidateQueries({ queryKey: ["chat"] }); });
     es.onerror = () => { dropped = true; };
     es.onopen = () => {
       if (dropped) { dropped = false; void qc.invalidateQueries(); }
