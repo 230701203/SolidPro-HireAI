@@ -7,6 +7,8 @@ import { timeAgo } from "@/utils/format";
 import type { AppNotification, Page } from "@/types";
 
 /** Event the live stream fires on `window` for each notification pushed by the server. */
+/** Dispatch on window to open the bell's panel from anywhere (e.g. the dashboard's unread link). */
+export const OPEN_NOTIFICATIONS_EVENT = "open-notifications";
 export const LIVE_NOTIFICATION_EVENT = "live-notification";
 export interface LiveNotification { id: number; type: string; title: string; message: string; link: string | null; created_at?: string }
 
@@ -213,6 +215,12 @@ export function NotificationBell() {
   const refresh = () => qc.invalidateQueries({ queryKey: ["notifications"] });
   const markRead = useMutation({ mutationFn: (id: number) => api.post(`/notifications/${id}/read`), onSuccess: refresh });
   const markAll = useMutation({ mutationFn: () => api.post("/notifications/read-all"), onSuccess: refresh });
+
+  useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener(OPEN_NOTIFICATIONS_EVENT, show);
+    return () => window.removeEventListener(OPEN_NOTIFICATIONS_EVENT, show);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
