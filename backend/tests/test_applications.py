@@ -374,3 +374,28 @@ def test_registration_still_blocks_unverified_applicants_from_applying(admin):
     assert login(c, "unverified@gmail.com").status_code == 403
     assert c.post("/api/applications", json={"opening_id": o["id"]}).status_code == 401
     verify(c, "unverified@gmail.com")
+
+
+def test_admin_can_download_an_applicant_pdf_with_the_resume():
+    import pymupdf
+    from tests.conftest import make_admin_client
+
+    admin = make_admin_client()
+    pdf_user = applicant_client("pdfa@gmail.com", complete=False, resume=False)
+    _upload(pdf_user, "cv.pdf", make_pdf("Zebra Resume Marker. Python developer."))
+    cid = admin.get("/api/applicants", params={"search": "pdfa@gmail.com"}).json()["items"][0]["candidate_id"]
+
+    r = admin.get(f"/api/applicants/{cid}/pdf")
+    assert r.status_code == 200 and r.headers["content-type"] == "application/pdf" and "attachment" in r.headers["content-disposition"]
+    doc = pymupdf.open(stream=r.content, filetype="pdf")
+    text = "".join(p.get_text() for p in doc)
+    assert "pdfa@gmail.com" in text and "Zebra Resume Marker" in text and doc.page_count >= 2
+
+    # a DOCX resume is included as text; non-admins and unknown ids are refused
+    docx_user = applicant_client("docxa@gmail.com", complete=False, resume=False)
+    _upload(docx_user, "cv.docx", make_docx("Quokka Docx Marker."))
+    did = admin.get("/api/applicants", params={"search": "docxa@gmail.com"}).json()["items"][0]["candidate_id"]
+    d = pymupdf.open(stream=admin.get(f"/api/applicants/{did}/pdf").content, filetype="pdf")
+    assert "Quokka Docx Marker" in "".join(p.get_text() for p in d)
+    assert pdf_user.get(f"/api/applicants/{cid}/pdf").status_code == 403
+    assert admin.get("/api/applicants/999999/pdf").status_code == 404

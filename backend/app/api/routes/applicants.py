@@ -1,14 +1,15 @@
+from fastapi.responses import Response
 from fastapi import APIRouter, Depends, File, Query, Request, UploadFile
 from sqlalchemy import func, or_, select
 
-from app.api.dependencies.auth import ApplicantUser, DbSession, ReviewApplications
+from app.api.dependencies.auth import AdminUser, ApplicantUser, DbSession, ReviewApplications
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.rate_limit import rate_limit
 from app.models import CandidateProfile, JobApplication, User
 from app.schemas.common import make_page
 from app.schemas.recruitment import ApplicantListItem, ProfileIn, ProfileOut, ResumeOut
-from app.services import access, audit_service, profile_service
+from app.services import access, applicant_pdf, audit_service, profile_service
 
 router = APIRouter(prefix="/applicants", tags=["Applicants"])
 
@@ -100,3 +101,16 @@ def applicant_detail(candidate_id: int, request: Request, user: ReviewApplicatio
     audit_service.log_action(db, "applicant.viewed", actor=user, entity_type="candidate_profile", entity_id=cp.id, request=request)
     db.commit()
     return profile_service.build_profile(db, cp)
+
+
+@router.get("/{candidate_id}/pdf")
+def applicant_pdf_download(candidate_id: int, request: Request, user: AdminUser, db: DbSession):
+    """Admin-only: the applicant's profile and current resume as one PDF."""
+    cp = db.get(CandidateProfile, candidate_id)
+    if cp is None:
+        raise AppError(404, "not_found", "Applicant not found.")
+    data = applicant_pdf.build_applicant_pdf(db, cp)
+    audit_service.log_action(db, "applicant.pdf_downloaded", actor=user, entity_type="candidate_profile", entity_id=cp.id, request=request)
+    db.commit()
+    return Response(data, media_type="application/pdf", headers={
+        "Content-Disposition": f'attachment; filename="applicant-{cp.id}.pdf"', "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
