@@ -399,3 +399,15 @@ def test_admin_can_download_an_applicant_pdf_with_the_resume():
     assert "Quokka Docx Marker" in "".join(p.get_text() for p in d)
     assert pdf_user.get(f"/api/applicants/{cid}/pdf").status_code == 403
     assert admin.get("/api/applicants/999999/pdf").status_code == 404
+
+
+def test_admin_can_open_an_applicant_by_account_id():
+    from tests.conftest import make_admin_client
+
+    admin = make_admin_client()
+    ap = applicant_client("byuser@gmail.com", complete=False, resume=False)
+    uid = user_id(ap)
+    r = admin.get(f"/api/applicants/by-user/{uid}")
+    assert r.status_code == 200 and r.json()["email"] == "byuser@gmail.com"
+    assert ap.get(f"/api/applicants/by-user/{uid}").status_code == 403
+    assert admin.get("/api/applicants/by-user/999999").status_code == 404

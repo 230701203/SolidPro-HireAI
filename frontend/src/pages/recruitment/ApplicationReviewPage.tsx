@@ -6,6 +6,7 @@ import { Alert, Button, Card, ErrorState, Field, Modal, PageHeader, Spinner, Tex
 import { ApplicationStatusBadge } from "@/components/badges";
 import Timeline from "@/components/Timeline";
 import ProfileView from "@/components/ProfileView";
+import DownloadApplicantPdf from "@/components/DownloadApplicantPdf";
 import ResumeLinks from "@/components/ResumeLinks";
 import AnalysisPanel from "@/components/AnalysisPanel";
 import AssessmentCard from "@/components/AssessmentCard";
@@ -63,7 +64,7 @@ export default function ApplicationReviewPage() {
   return (
     <>
       <PageHeader title={a.candidate_name} description={`Applied for ${a.opening_title} · ${formatDateTime(a.submitted_at)}${a.referred_by ? ` · Referred by ${a.referred_by}` : ""}`}
-        actions={<Link to="/applications" className="text-sm text-brand-700 hover:underline">← All applications</Link>} />
+        actions={<div className="flex items-center gap-3"><DownloadApplicantPdf candidateId={a.candidate_id} name={a.candidate_name} /><Link to="/applications" className="text-sm text-brand-700 hover:underline">← All applications</Link></div>} />
       <div className="mb-4 flex flex-wrap items-center gap-3"><ApplicationStatusBadge status={a.status} />
         {a.can_review && !final && (
           <div className="flex flex-wrap gap-2">

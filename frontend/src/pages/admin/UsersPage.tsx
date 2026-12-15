@@ -9,6 +9,7 @@ import {
 } from "@/components/ui";
 import { useToast } from "@/components/Toast";
 import RowMenu, { type RowMenuItem } from "@/components/RowMenu";
+import ApplicantDetailsDialog from "@/components/ApplicantDetailsDialog";
 import EmployeeDialog, { type EmployeeDialogKind } from "@/components/EmployeeDialogs";
 import { useAuth } from "@/contexts/AuthContext";
 import { formatDate, formatDateTime } from "@/utils/format";
@@ -38,6 +39,7 @@ export default function UsersPage() {
   const [page, setPage] = useState(1);
   const [action, setAction] = useState<Action>(null);
   const [empAction, setEmpAction] = useState<EmployeeAction>(null);
+  const [applicant, setApplicant] = useState<UserListItem | null>(null);
   const qc = useQueryClient();
   const toast = useToast();
   useEffect(() => setPage(1), [debounced, role, status]);
@@ -96,6 +98,7 @@ export default function UsersPage() {
                       if (u.status === "pending_approval") items.push({ label: "Reject registration", danger: true, onSelect: () => setEmpAction({ kind: "reject", userId: u.id }) });
                       if (u.status === "active") items.push({ label: "Permissions", onSelect: () => setEmpAction({ kind: "permissions", userId: u.id }) });
                     }
+                    if (u.role === "applicant") items.push({ label: "View details", onSelect: () => setApplicant(u) });
                     if (u.role === "employee" && u.status === "active") items.push({ label: "Make administrator", onSelect: () => setAction({ kind: "make_admin", user: u }) });
                     if (u.role === "admin" && !self) items.push({ label: "Remove admin access", danger: true, onSelect: () => setAction({ kind: "remove_admin", user: u }) });
                     let first = true;
@@ -108,8 +111,8 @@ export default function UsersPage() {
                   };
                   return (
                     <tr key={u.id} className="hover:bg-slate-50/60">
-                      <td className={td}>{u.role === "employee"
-                        ? <button type="button" className="text-left" onClick={() => setEmpAction({ kind: "details", userId: u.id })}><span className="block font-medium text-slate-900 hover:underline">{u.full_name}</span><span className="block text-xs text-slate-500">{u.email}</span></button>
+                      <td className={td}>{u.role === "employee" || u.role === "applicant"
+                        ? <button type="button" className="text-left" onClick={() => (u.role === "employee" ? setEmpAction({ kind: "details", userId: u.id }) : setApplicant(u))}><span className="block font-medium text-slate-900 hover:underline">{u.full_name}</span><span className="block text-xs text-slate-500">{u.email}</span></button>
                         : <><span className="block font-medium text-slate-900">{u.full_name}</span><span className="block text-xs text-slate-500">{u.email}</span></>}</td>
                       <td className={td}><RoleBadge role={u.role} /></td>
                       <td className={td}><StatusBadge status={u.status} /></td>
@@ -125,6 +128,7 @@ export default function UsersPage() {
           </>
         )}
       </Card>
+      {applicant && <ApplicantDetailsDialog userId={applicant.id} name={applicant.full_name} onClose={() => setApplicant(null)} />}
       {empAction && <EmployeeDialog kind={empAction.kind} userId={empAction.userId} onClose={() => setEmpAction(null)} />}
       {action && (
         <ConfirmDialog
