@@ -24,7 +24,7 @@ describe("Applicant details and PDF", () => {
     wrap(<ApplicantDetailsDialog userId={42} name="Asha Rao" onClose={() => {}} />);
     expect(await screen.findByText("profile of a@x.com")).toBeInTheDocument();
     expect(get).toHaveBeenCalledWith("/applicants/by-user/42");
-    await userEvent.click(screen.getByRole("button", { name: /Download PDF/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Download applicant data as PDF/ }));
     await waitFor(() => expect(get).toHaveBeenCalledWith("/applicants/7/pdf", { responseType: "blob" }));
   });
   it("shows the button to admins only", () => {
