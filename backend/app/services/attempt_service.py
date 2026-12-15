@@ -361,6 +361,23 @@ def record_events(db: Session, user: User, attempt_id: int, data: EventsIn, sess
     return min(room, len(data.events))
 
 
+def give_feedback(db: Session, user: User, attempt_id: int, data):
+    from app.models import FeedbackEntry
+    from app.schemas.help import AssessmentFeedbackOut
+    att, sch = _load(db, user, attempt_id)
+    if att.status != AttemptStatus.SUBMITTED:
+        raise AppError(409, "not_finished", "You can rate the assessment once you have submitted it.")
+    if db.scalar(select(func.count()).select_from(FeedbackEntry).where(FeedbackEntry.attempt_id == att.id)):
+        raise AppError(409, "already_given", "Thank you, you have already rated this assessment.")
+    comment = (data.comment or "").strip() or None
+    row = FeedbackEntry(user_id=user.id, kind="assessment", subject="Assessment feedback", body=comment or "", rating=data.rating,
+                        status="resolved", attempt_id=att.id, schedule_id=sch.id)
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return AssessmentFeedbackOut(rating=row.rating, comment=comment, created_at=row.created_at)
+
+
 def _summary(db: Session, att: TestAttempt, sch: AssessmentSchedule) -> SubmitOut:
     s = sched.attempt_summary(db, sch)
     assert s is not None

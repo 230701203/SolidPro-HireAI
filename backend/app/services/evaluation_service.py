@@ -420,13 +420,20 @@ def detail(db: Session, user: User, ev: EvaluationResult) -> EvaluationDetail:
     base = _list_item(db, ev, app, opening, cand)  # type: ignore[arg-type]
     from app.services import scheduling_service  # local import: scheduling_service imports this module
     return EvaluationDetail(
-        monitoring=scheduling_service.monitoring_summary(db, sch),
+        monitoring=scheduling_service.monitoring_summary(db, sch), candidate_feedback=_candidate_feedback(db, sch),
         **base.model_dump(), candidate_email=cand.email, assessment_title=assessment.title if assessment else "", assessment_is_mock=bool(assessment.is_mock) if assessment else False,
         duration_minutes=sch.duration_minutes, time_taken_seconds=ev.time_taken_seconds, summary=ev.summary,  # type: ignore[union-attr]
         sections=_section_scores(snap, items), groups=[ItemGroup(kind=k, title=titles.get(k, k), items=v) for k, v in groups.items()],
         overrides=overrides, comments=comments, blockers=blockers(db, ev), can_edit=ev.status == EvaluationStatus.DRAFT,
         speech_provider=ev.speech_provider, speech_is_mock=ev.speech_is_mock, applicant_feedback=ev.applicant_feedback, finalized_at=ev.finalized_at, released_at=ev.released_at,
     )
+
+
+def _candidate_feedback(db: Session, sch):
+    from app.models import FeedbackEntry
+    from app.schemas.help import AssessmentFeedbackOut
+    row = db.scalars(select(FeedbackEntry).where(FeedbackEntry.kind == "assessment", FeedbackEntry.schedule_id == sch.id).order_by(FeedbackEntry.id.desc())).first()
+    return AssessmentFeedbackOut(rating=row.rating, comment=row.body or None, created_at=row.created_at) if row and row.rating else None
 
 
 # ---- review actions ----------------------------------------------------------------------------------------

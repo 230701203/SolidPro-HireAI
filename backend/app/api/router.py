@@ -13,6 +13,7 @@ from app.api.routes import (
     categories,
     dashboard,
     employees,
+    help as help_center,
     jobs,
     mock_test,
     notifications,
@@ -53,5 +54,6 @@ api_router.include_router(bulk.router)
 api_router.include_router(bulk.item_router)
 api_router.include_router(analytics.router)
 api_router.include_router(calendar.router)
+api_router.include_router(help_center.router)
 api_router.include_router(mock_test.router)
 api_router.include_router(referrals.router)

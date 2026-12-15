@@ -4,6 +4,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, model_validator
 
 from app.models.evaluation import EvaluationStatus, SttStatus
+from app.schemas.help import AssessmentFeedbackOut
 from app.schemas.scheduling import MonitoringSummary
 
 
@@ -147,6 +148,7 @@ class EvaluationListItem(BaseModel):
 
 
 class EvaluationDetail(EvaluationListItem):
+    candidate_feedback: AssessmentFeedbackOut | None = None  # the applicant's own rating of the assessment, if they left one
     monitoring: MonitoringSummary | None = None  # what the browser reported during the attempt (tab switches, reloads, ...)
     candidate_email: str
     assessment_title: str

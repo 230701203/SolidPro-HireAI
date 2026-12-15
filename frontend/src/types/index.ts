@@ -508,6 +508,7 @@ export interface EvalListItem {
   total_marks: number; total_obtained: number; percentage: number | null; unresolved: number; released: boolean; application_status: ApplicationStatus;
 }
 export interface EvalDetail extends EvalListItem {
+  candidate_feedback: AssessmentFeedback | null;
   monitoring: MonitoringSummary | null;
   candidate_email: string; assessment_title: string; assessment_is_mock: boolean; duration_minutes: number; time_taken_seconds: number | null; summary: string | null;
   sections: { kind: string; title: string; obtained: number; total: number; correct: number; incorrect: number; unanswered: number; unresolved: number }[];
@@ -572,6 +573,11 @@ export interface CompareRow {
 }
 
 export type CalendarKind = "test" | "interview" | "deadline" | "reschedule";
+export type TicketKind = "problem" | "feedback" | "suggestion";
+export type TicketStatus = "open" | "in_progress" | "resolved";
+export interface Ticket { id: number; kind: string; subject: string; body: string; page: string | null; rating: number | null; status: TicketStatus; admin_reply: string | null; replied_at: string | null; created_at: string }
+export interface TicketAdmin extends Ticket { user_name: string; user_email: string; user_role: string; schedule_id: number | null }
+export interface AssessmentFeedback { rating: number; comment: string | null; created_at: string }
 export interface CalendarNote { id: number; note_date: string; body: string; created_at: string; is_public: boolean; is_mine: boolean; author_name: string | null }
 export interface CalendarEvent {
   id: string; kind: CalendarKind; title: string; subtitle: string | null;

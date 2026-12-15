@@ -4,6 +4,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Header, Req
 
 from app.api.dependencies.auth import CurrentUser, DbSession
 from app.core.rate_limit import rate_limit
+from app.schemas.help import AssessmentFeedbackIn, AssessmentFeedbackOut
 from app.schemas.scheduling import (
     AlternativeResponse, AnswersIn, AnswersSaved, AttemptOut, EventsIn, InvitationOut, PlayOut, RecordingOut, RescheduleIn, SnapshotOut, StartRequest, SubmitOut,
 )
@@ -84,6 +85,12 @@ async def upload_snapshot(attempt_id: int, user: CurrentUser, db: DbSession, fil
 @router.post("/attempts/{attempt_id}/events")
 def events(attempt_id: int, data: EventsIn, user: CurrentUser, db: DbSession, session: str | None = SessionHeader):
     return {"recorded": attempts.record_events(db, user, attempt_id, data, session)}
+
+
+@router.post("/attempts/{attempt_id}/feedback", response_model=AssessmentFeedbackOut, status_code=201)
+def feedback(attempt_id: int, data: AssessmentFeedbackIn, user: CurrentUser, db: DbSession):
+    """A quick rating (and optional comment) from the applicant once the assessment is finished."""
+    return attempts.give_feedback(db, user, attempt_id, data)
 
 
 @router.post("/attempts/{attempt_id}/submit", response_model=SubmitOut)

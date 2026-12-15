@@ -145,6 +145,13 @@ export default function ResultDetailPage() {
         {e.assessment_is_mock && <Alert kind="warning"><strong>MOCK assessment content.</strong> These questions were generated in mock mode.</Alert>}
       </div>
 
+      {e.candidate_feedback && (
+        <Card className="mb-4 p-4">
+          <h2 className="text-sm font-semibold text-slate-900">The applicant's rating of this assessment</h2>
+          <p className="mt-1 flex items-center gap-2 text-sm"><span role="img" aria-label={`${e.candidate_feedback.rating} out of 5`} className="tracking-widest text-amber-500">{"★".repeat(e.candidate_feedback.rating)}<span className="text-slate-300">{"★".repeat(5 - e.candidate_feedback.rating)}</span></span><span className="text-slate-600">{e.candidate_feedback.rating} / 5</span></p>
+          {e.candidate_feedback.comment && <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{e.candidate_feedback.comment}</p>}
+        </Card>
+      )}
       {e.monitoring && <div className="mb-4"><MonitoringCard m={e.monitoring} /></div>}
       <SnapshotGallery scheduleId={e.schedule_id} />
       <Card className="mb-6 p-5">

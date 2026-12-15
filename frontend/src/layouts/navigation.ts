@@ -10,6 +10,7 @@ import {
   ClipboardCheck,
   PenLine,
   Library,
+  LifeBuoy,
   FileText,
   LayoutDashboard,
   ScrollText,
@@ -73,6 +74,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: "/admin/users", label: "User Management", icon: Users, group: "Administration" },
     { to: "/admin/logs", label: "Activity Logs", icon: ScrollText, also: ["/admin/audit-logs", "/admin/email-logs"], group: "Administration" },
     { to: "/admin/settings", label: "System Settings", icon: Settings, group: "Administration" },
+    { to: "/help", label: "Help Center", icon: LifeBuoy, group: "Support" },
   ],
   employee: [
     { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -86,6 +88,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: "/schedules", label: "Test Schedules", icon: CalendarClock, permission: "schedule_tests", group: "Tests & Interviews" },
     { to: "/results", label: "Results", icon: Award, permission: "review_results", also: ["/analytics"], group: "Tests & Interviews" },
     { to: "/interviews", label: "Interviews", icon: Video, group: "Tests & Interviews" },
+    { to: "/help", label: "Help Center", icon: LifeBuoy, group: "Support" },
   ],
   applicant: [
     { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -97,6 +100,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: "/mock-test", label: "Mock Test", icon: FlaskConical, group: "My Assessments" },
     { to: "/my-results", label: "My Results", icon: Award, group: "My Assessments" },
     { to: "/my-interviews", label: "My Interviews", icon: Video, group: "My Assessments" },
+    { to: "/help", label: "Help Center", icon: LifeBuoy, group: "Support" },
   ],
 };
 

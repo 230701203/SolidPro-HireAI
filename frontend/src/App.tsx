@@ -17,6 +17,7 @@ import { useLiveUpdates } from "@/hooks/useLiveUpdates";
 const ReferralsPage = lazy(() => import("@/pages/referrals/ReferralsPage"));
 const ReferralLandingPage = lazy(() => import("@/pages/referrals/ReferralLandingPage"));
 const CalendarPage = lazy(() => import("@/pages/CalendarPage"));
+const HelpCenterPage = lazy(() => import("@/pages/HelpCenterPage"));
 const DashboardPage = lazy(() => import("@/pages/DashboardPage"));
 const UsersPage = lazy(() => import("@/pages/admin/UsersPage"));
 const ActivityLogsPage = lazy(() => import("@/pages/admin/ActivityLogsPage"));
@@ -88,6 +89,7 @@ export default function App() {
           <Route element={<AppLayout />}>
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/calendar" element={<CalendarPage />} />
+            <Route path="/help" element={<HelpCenterPage />} />
             <Route path="/notifications" element={<Navigate to="/" replace />} />
             <Route path="/profile" element={<ProfilePage />} />
             <Route element={<ProtectedRoute roles={["admin"]} />}>
