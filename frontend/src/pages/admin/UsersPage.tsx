@@ -77,7 +77,7 @@ export default function UsersPage() {
             <option value="">All account types</option><option value="admin">Admin</option><option value="employee">Employee</option><option value="applicant">Applicant</option>
           </Select>
           <Select aria-label="Filter by status" className="w-full sm:w-52" value={status} onChange={(e) => setParam("status", e.target.value)}>
-            <option value="">All statuses</option><option value="active">Active</option><option value="pending_approval">Pending approval</option><option value="pending_email_verification">Awaiting verification</option><option value="rejected">Rejected</option><option value="suspended">Suspended</option><option value="deactivated">Deactivated</option>
+            <option value="">All statuses</option><option value="active">Active</option><option value="pending_approval">Pending approval</option><option value="pending_email_verification">Awaiting verification</option><option value="rejected">Rejected</option><option value="suspended">Suspended</option><option value="deactivated">Deactivated</option><option value="suspended,deactivated">Suspended or deactivated</option>
           </Select>
         </div>
         {isLoading ? <Spinner /> : error || !data ? <ErrorState message={errorMessage(error)} onRetry={() => void refetch()} /> : data.items.length === 0 ? (

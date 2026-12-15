@@ -2,6 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Bell, Briefcase, ExternalLink, CheckCircle2, ClipboardList, FileText, ShieldCheck, UserCheck, UserCog, Users } from "lucide-react";
+import { GOOD_NEWS_STATUSES, PENDING_STATUSES } from "@/utils/labels";
 import { useAuth } from "@/contexts/AuthContext";
 import { api, errorMessage } from "@/services/api";
 import { Alert, Badge, Button, Card, EmptyState, ErrorState, PageHeader, Spinner, TableWrap, td, th } from "@/components/ui";
@@ -119,7 +120,7 @@ function AdminDashboard({ d }: { d: DashboardSummary }) {
         <StatCard label="Total openings" hint="Draft, published and closed" value={c.total_openings} icon={Briefcase} to="/openings" tone="slate" />
         <StatCard label="Published openings" hint="Accepting applications" value={c.active_openings} icon={Briefcase} to="/openings?status=published" />
         <StatCard label="Applications" hint="All submitted" value={c.total_applications} icon={FileText} to="/applications" tone="slate" />
-        <StatCard label="Awaiting review" hint="Not yet picked up" value={c.pending_application_reviews} icon={ClipboardList} to="/applications?status=submitted" tone="amber" />
+        <StatCard label="Awaiting review" hint="Not yet picked up" value={c.pending_application_reviews} icon={ClipboardList} to={`/applications?status=${PENDING_STATUSES}`} tone="amber" />
       </div>
       <div className="mt-6"><DashboardAnalytics /></div>
       <Card className="mt-6 p-5">
@@ -152,6 +153,7 @@ function AdminDashboard({ d }: { d: DashboardSummary }) {
 
 export default function DashboardPage() {
   const { user, hasPermission } = useAuth();
+  const canReview = hasPermission("review_applications");
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["dashboard", user?.id],
     queryFn: async () => (await api.get<DashboardSummary>("/dashboard/summary")).data,
@@ -175,10 +177,10 @@ export default function DashboardPage() {
           {data.stats && (
             <div className={FIVE}>
               <StatCard label="Assigned openings" hint="Openings you can work on" value={data.stats.assigned_openings ?? 0} icon={Briefcase} to="/openings" tone="slate" />
-              <StatCard label="Applicants" hint="On your openings" value={data.stats.assigned_applicants ?? 0} icon={Users} to="/applications" tone="slate" />
-              <StatCard label="Pending reviews" hint="Waiting for you" value={data.stats.pending_reviews ?? 0} icon={ClipboardList} to="/applications" tone="amber" />
-              <StatCard label="Approved" hint="Sent to assessment" value={data.stats.approved ?? 0} icon={CheckCircle2} />
-              <StatCard label="Shortlisted" hint="After evaluation" value={data.stats.shortlisted ?? 0} icon={CheckCircle2} to="/results" />
+              <StatCard label="Applicants" hint="On your openings" value={data.stats.assigned_applicants ?? 0} icon={Users} to={canReview ? "/applications" : undefined} tone="slate" />
+              <StatCard label="Pending reviews" hint="Waiting for you" value={data.stats.pending_reviews ?? 0} icon={ClipboardList} to={canReview ? `/applications?status=${PENDING_STATUSES}` : undefined} tone="amber" />
+              <StatCard label="Approved" hint="Sent to assessment" value={data.stats.approved ?? 0} icon={CheckCircle2} to={canReview ? "/applications?status=approved" : undefined} />
+              <StatCard label="Shortlisted" hint="After evaluation" value={data.stats.shortlisted ?? 0} icon={CheckCircle2} to={canReview ? `/applications?status=${GOOD_NEWS_STATUSES}` : undefined} />
             </div>
           )}
           {hasPermission("view_analytics") && <DashboardAnalytics />}
@@ -200,10 +202,10 @@ export default function DashboardPage() {
           {data.stats && (
             <div className={FIVE}>
               <StatCard label="Applications" hint="All submitted" value={data.stats.total_applications ?? 0} icon={FileText} to="/my-applications" tone="slate" />
-              <StatCard label="In progress" hint="Being reviewed" value={data.stats.under_review ?? 0} icon={ClipboardList} tone="amber" />
-              <StatCard label="Approved" hint="Moving to assessment" value={data.stats.approved ?? 0} icon={CheckCircle2} />
-              <StatCard label="Shortlisted / selected" hint="Good news" value={data.stats.shortlisted ?? 0} icon={CheckCircle2} />
-              <StatCard label="Not selected" hint="Closed applications" value={data.stats.rejected ?? 0} icon={FileText} tone="slate" />
+              <StatCard label="In progress" hint="Being reviewed" value={data.stats.under_review ?? 0} icon={ClipboardList} tone="amber" to={`/my-applications?status=${PENDING_STATUSES}`} />
+              <StatCard label="Approved" hint="Moving to assessment" value={data.stats.approved ?? 0} icon={CheckCircle2} to="/my-applications?status=approved" />
+              <StatCard label="Shortlisted / selected" hint="Good news" value={data.stats.shortlisted ?? 0} icon={CheckCircle2} to={`/my-applications?status=${GOOD_NEWS_STATUSES}`} />
+              <StatCard label="Not selected" hint="Closed applications" value={data.stats.rejected ?? 0} icon={FileText} tone="slate" to="/my-applications?status=rejected" />
             </div>
           )}
           <RecentApplications staff={false} />

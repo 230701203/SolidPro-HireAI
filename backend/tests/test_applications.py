@@ -448,3 +448,28 @@ def test_only_the_chosen_watchers_are_notified_about_an_applicant():
 
     # Clearing the watchers restores the normal routing.
     assert admin.put(f"/api/applicants/{cid}/watchers", json={"watchers": []}).json()["watchers"] == []
+
+
+def test_application_list_accepts_a_group_of_statuses():
+    from tests.conftest import make_admin_client
+
+    admin = make_admin_client()
+    ap = applicant_client("grp@gmail.com")
+    o = make_opening(admin, title="Group Role")
+    ap.post("/api/applications", json={"opening_id": o["id"]})
+    n = lambda c, s: c.get("/api/applications", params={"status": s})  # noqa: E731
+    assert n(admin, "submitted,under_review,info_requested").json()["total"] >= 1
+    assert n(admin, "shortlisted,selected").json()["total"] == 0
+    assert n(ap, "submitted,approved").json()["total"] == 1 and n(ap, "rejected").json()["total"] == 0
+    assert n(admin, "submitted,nonsense").status_code == 422
+
+
+def test_user_list_accepts_a_group_of_statuses():
+    from tests.conftest import make_admin_client
+
+    admin = make_admin_client()
+    applicant_client("ustat@gmail.com", complete=False, resume=False)
+    both = admin.get("/api/users", params={"status": "active,suspended,deactivated", "role": "applicant"})
+    assert both.status_code == 200 and both.json()["total"] >= 1
+    assert admin.get("/api/users", params={"status": "suspended,deactivated"}).json()["total"] == 0
+    assert admin.get("/api/users", params={"status": "bogus"}).status_code == 422
