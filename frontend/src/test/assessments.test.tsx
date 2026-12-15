@@ -93,6 +93,6 @@ describe("AssessmentDetailPage", () => {
   it("explains that an approved version stays in force while changes are pending", async () => {
     mount(detail({ status: "draft", latest_version: 1, has_unapproved_changes: true, versions: [{ id: 1, version: 1, total_marks: 5, duration_minutes: 45, content_hash: "a".repeat(64), approved_by_name: "Ada", approved_at: "2026-11-11T10:00:00Z", published_at: null, published_by_name: null }] }));
     expect(await screen.findByText(/The approved version is unchanged/)).toBeInTheDocument();
-    expect(screen.getByText("Draft (changes since v1)")).toBeInTheDocument();
+    expect(screen.getByText("Draft (changes since approval)")).toBeInTheDocument();
   });
 });

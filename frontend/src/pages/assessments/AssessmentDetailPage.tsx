@@ -179,15 +179,15 @@ export default function AssessmentDetailPage() {
         <p className="mb-3 text-sm text-slate-700" data-testid="assigned-to">This assessment is <strong>assigned to {d.candidate_name}</strong>, for the <strong>{d.opening_title}</strong> opening. Nobody else can take it.</p>
         <div className="flex flex-wrap items-center gap-3">
           <AssessmentStatusBadge status={d.status} version={d.latest_version} unapproved={d.has_unapproved_changes} />
-          {d.published_version && <Badge tone="blue">Published: version {d.published_version}</Badge>}
+          {d.published_version && <Badge tone="blue">Published</Badge>}
           <span className="text-sm text-slate-600">{d.total_marks} marks · {d.duration_minutes} min · {d.counts.approved} approved, {d.counts.pending} to review, {d.counts.rejected} rejected</span>
         </div>
-        {d.has_unapproved_changes && <p className="mt-2 text-sm text-amber-800">You changed this assessment after version {d.latest_version} was approved. The approved version is unchanged and stays in use until you approve the new one.</p>}
+        {d.has_unapproved_changes && <p className="mt-2 text-sm text-amber-800">You changed this assessment after it was approved. The approved version is unchanged and stays in use until you approve the new one.</p>}
         {d.can_edit && (
           <div className="mt-4 flex flex-wrap gap-2">
             {d.counts.pending > 0 && <Button variant="secondary" loading={busy} onClick={() => run({ method: "post", url: "/questions/approve-all", ok: "Questions approved." })}>Approve all reviewed questions</Button>}
             <Button disabled={d.blockers.length > 0 || d.status === "approved"} onClick={() => { setErr(null); setDialog({ kind: "approve" }); }}>Approve assessment</Button>
-            {latest && !latest.published_at && d.status === "approved" && <Button variant="secondary" loading={busy} onClick={() => run({ method: "post", url: `/versions/${latest.version}/publish`, ok: `Version ${latest.version} published.` })}>Publish v{latest.version}</Button>}
+            {latest && !latest.published_at && d.status === "approved" && <Button variant="secondary" loading={busy} onClick={() => run({ method: "post", url: `/versions/${latest.version}/publish`, ok: "Assessment published." })}>Publish</Button>}
             {d.versions.length === 0 && <Button variant="ghost" onClick={() => setDialog({ kind: "deleteAll" })}>Delete draft</Button>}
           </div>
         )}
@@ -202,7 +202,7 @@ export default function AssessmentDetailPage() {
             {activeSchedule ? (
               <p className="mt-1 text-sm text-slate-700"><ScheduleStatusBadge status={activeSchedule.status} /> <Link className="ml-2 text-brand-700 underline" to={`/schedules/${activeSchedule.id}`}>View schedule</Link></p>
             ) : (
-              <div className="mt-2"><Button onClick={() => setScheduling(true)}>Schedule online test (v{d.published_version})</Button><p className="mt-1 text-xs text-slate-500">The applicant receives an email and in-app invitation. The published version is pinned; later edits do not change it.</p></div>
+              <div className="mt-2"><Button onClick={() => setScheduling(true)}>Schedule online test</Button><p className="mt-1 text-xs text-slate-500">The applicant receives an email and in-app invitation. The published version is pinned; later edits do not change it.</p></div>
             )}
           </div>
         )}
@@ -243,7 +243,7 @@ export default function AssessmentDetailPage() {
             <ul className="divide-y divide-slate-100 text-sm">
               {d.versions.map((v) => (
                 <li key={v.id} className="flex items-center justify-between gap-2 py-2">
-                  <span>v{v.version} · {v.total_marks} marks<span className="block text-xs text-slate-500">{v.approved_by_name} · {formatDateTime(v.approved_at)}{v.published_at ? " · published" : ""}</span></span>
+                  <span>Version {v.version} · {v.total_marks} marks<span className="block text-xs text-slate-500">{v.approved_by_name} · {formatDateTime(v.approved_at)}{v.published_at ? " · published" : ""}</span></span>
                   <Button size="sm" variant="ghost" onClick={() => setDialog({ kind: "version", v: v.version })}>View</Button>
                 </li>
               ))}
@@ -255,7 +255,7 @@ export default function AssessmentDetailPage() {
           {d.approvals.length === 0 ? <p className="text-sm text-slate-500">No approvals yet.</p> : (
             <ul className="space-y-2 text-sm">
               {d.approvals.map((a) => (
-                <li key={a.id}><strong>v{a.version}</strong> approved by {a.reviewer_name} · {formatDateTime(a.created_at)}
+                <li key={a.id}><strong>Version {a.version}</strong> approved by {a.reviewer_name} · {formatDateTime(a.created_at)}
                   <span className="block text-xs text-slate-500">{a.changes.first_version ? `${a.question_ids.length} questions` : `${a.changes.added.length} added, ${a.changes.removed.length} removed, ${a.changes.edited.length} edited`}{a.note ? ` · “${a.note}”` : ""}</span></li>
               ))}
             </ul>
