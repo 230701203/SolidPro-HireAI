@@ -145,6 +145,26 @@ class EvaluationListItem(BaseModel):
     unresolved: int
     released: bool
     application_status: str
+    reviewer_id: int | None = None
+    reviewer_name: str | None = None
+    assigned_at: datetime | None = None
+
+
+class AssignIn(BaseModel):
+    user_id: int | None = None  # None releases the review back to the queue
+
+
+class ReviewerOption(BaseModel):
+    user_id: int
+    full_name: str
+    role: str
+
+
+class QueueSummary(BaseModel):
+    unassigned: int
+    mine: int
+    in_review: int
+    approved: int
 
 
 class EvaluationDetail(EvaluationListItem):

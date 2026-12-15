@@ -349,6 +349,45 @@ def test_list_filters(admin, case):
     assert admin.get("/api/evaluations", params={"released": True}).json()["total"] == 0
 
 
+def test_review_queue_assignment_rules(admin, case):
+    o, ap, a, d, s = case
+    take(admin, ap, d, s, speak=lambda i, sent: marker(sent))
+    eid = eval_id(admin, s)
+    rev1 = recruiter(admin, "q1@solidpro-test.com", perms=("review_results",))
+    rev2 = recruiter(admin, "q2@solidpro-test.com", perms=("review_results",))
+    outsider = recruiter(admin, "q3@solidpro-test.com", perms=("review_results",))
+    admin.patch(f"/api/job-openings/{o['id']}", json={"assigned_employee_ids": [user_id(rev1), user_id(rev2)]})
+    get = lambda c, **p: c.get("/api/evaluations", params=p).json()  # noqa: E731
+
+    assert admin.get("/api/evaluations/queue-summary").json() == {"unassigned": 1, "mine": 0, "in_review": 1, "approved": 0}
+    assert get(rev1, reviewer="none")["total"] == 1 and get(rev1, reviewer="me")["total"] == 0
+    assert admin.get("/api/evaluations", params={"reviewer": "bogus"}).status_code == 422
+
+    # Employees can take an unassigned result for themselves, not hand it to someone else.
+    assert [p["role"] for p in admin.get(f"/api/evaluations/{eid}/reviewers").json()] and user_id(outsider) not in [p["user_id"] for p in admin.get(f"/api/evaluations/{eid}/reviewers").json()]
+    assert rev1.post(f"/api/evaluations/{eid}/assign", json={"user_id": user_id(rev2)}).status_code == 403
+    r = rev1.post(f"/api/evaluations/{eid}/assign", json={"user_id": user_id(rev1)})
+    assert r.status_code == 200 and r.json()["reviewer_name"] and r.json()["reviewer_id"] == user_id(rev1)
+    assert get(rev1, reviewer="me")["total"] == 1 and get(rev2, reviewer="none")["total"] == 0
+    assert rev2.post(f"/api/evaluations/{eid}/assign", json={"user_id": user_id(rev2)}).json()["error"]["code"] == "already_assigned"
+    assert rev2.post(f"/api/evaluations/{eid}/assign", json={"user_id": None}).status_code == 403
+
+    # An admin can reassign (the new reviewer is notified) but only to eligible people.
+    assert admin.post(f"/api/evaluations/{eid}/assign", json={"user_id": user_id(outsider)}).json()["error"]["code"] == "invalid_reviewer"
+    assert admin.post(f"/api/evaluations/{eid}/assign", json={"user_id": user_id(rev2)}).status_code == 200
+    assert any(n["type"] == "review_assigned" for n in rev2.get("/api/notifications").json()["items"])
+    assert rev2.post(f"/api/evaluations/{eid}/assign", json={"user_id": None}).json()["reviewer_id"] is None
+
+    # Approved results are no longer in the queue and cannot be reassigned.
+    for item in admin.get(f"/api/evaluations/{eid}").json()["groups"]:
+        for it in item["items"]:
+            if it["final_marks"] is None:
+                admin.post(f"/api/evaluations/{eid}/items/{it['id']}/override", json={"marks": 0, "reason": "none given"})
+    assert admin.post(f"/api/evaluations/{eid}/finalize").status_code == 200
+    assert admin.post(f"/api/evaluations/{eid}/assign", json={"user_id": user_id(rev1)}).status_code == 409
+    assert admin.get("/api/evaluations/queue-summary").json()["approved"] == 1
+
+
 # ------------------------------------------------------------------ decisions
 
 def test_decisions_are_human_ordered_and_explained(admin, case):

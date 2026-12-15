@@ -24,7 +24,7 @@ const rs = (over: Partial<EvalItem> = {}): EvalItem => ({
 });
 const detail = (over: Partial<EvalDetail> = {}): EvalDetail => ({
   id: 5, application_id: 3, schedule_id: 9, candidate_name: "Jane Doe", opening_title: "Python Developer", test_date: "2026-11-20T10:00:00Z", status: "draft", total_marks: 3, total_obtained: 0, percentage: 0,
-  unresolved: 1, released: false, monitoring: null, candidate_feedback: null, application_status: "approved", candidate_email: "jane@example.com", assessment_title: "Python Developer assessment", assessment_is_mock: false, duration_minutes: 45,
+  unresolved: 1, released: false, reviewer_id: null, reviewer_name: null, assigned_at: null, monitoring: null, candidate_feedback: null, application_status: "approved", candidate_email: "jane@example.com", assessment_title: "Python Developer assessment", assessment_is_mock: false, duration_minutes: 45,
   time_taken_seconds: 1200, summary: "Scored 0 of 3 marks (0.0%). Automatic summary from fixed rules, not written by AI.",
   sections: [{ kind: "mcq", title: "MCQ", obtained: 0, total: 1, correct: 0, incorrect: 1, unanswered: 0, unresolved: 0 }, { kind: "repeat_sentence", title: "Repeat the Sentence", obtained: 0, total: 2, correct: 0, incorrect: 0, unanswered: 0, unresolved: 1 }],
   groups: [{ kind: "mcq", title: "MCQ", items: [mcq] }, { kind: "repeat_sentence", title: "Repeat the Sentence", items: [rs()] }], overrides: [], comments: [],

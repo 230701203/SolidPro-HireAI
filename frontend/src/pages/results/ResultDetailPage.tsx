@@ -14,7 +14,7 @@ import type { EvalDetail, EvalItem } from "@/types";
 
 const pct = (v: number | null) => (v == null ? "n/a" : `${Math.round(v * 100)}%`);
 
-function OverrideDialog({ evalId, item, onClose }: { evalId: number; item: EvalItem; onClose: () => void }) {
+export function OverrideDialog({ evalId, item, onClose }: { evalId: number; item: EvalItem; onClose: () => void }) {
   const qc = useQueryClient();
   const toast = useToast();
   const [marks, setMarks] = useState(String(item.final_marks ?? item.auto_marks ?? 0));
@@ -38,7 +38,7 @@ function OverrideDialog({ evalId, item, onClose }: { evalId: number; item: EvalI
   );
 }
 
-function ItemCard({ item, canEdit, evalId, onOverride }: { item: EvalItem; canEdit: boolean; evalId: number; onOverride: () => void }) {
+export function ItemCard({ item, canEdit, evalId, onOverride }: { item: EvalItem; canEdit: boolean; evalId: number; onOverride: () => void }) {
   const qc = useQueryClient();
   const toast = useToast();
   const confirm = useMutation({

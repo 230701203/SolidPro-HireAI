@@ -511,7 +511,10 @@ export interface EvalItem {
 export interface EvalListItem {
   id: number; application_id: number; schedule_id: number; candidate_name: string; opening_title: string; test_date: string | null; status: "draft" | "final";
   total_marks: number; total_obtained: number; percentage: number | null; unresolved: number; released: boolean; application_status: ApplicationStatus;
+  reviewer_id: number | null; reviewer_name: string | null; assigned_at: string | null;
 }
+export interface QueueSummary { unassigned: number; mine: number; in_review: number; approved: number }
+export interface ReviewerOption { user_id: number; full_name: string; role: string }
 export interface EvalDetail extends EvalListItem {
   candidate_feedback: AssessmentFeedback | null;
   monitoring: MonitoringSummary | null;
