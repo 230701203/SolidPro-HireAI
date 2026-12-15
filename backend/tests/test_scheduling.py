@@ -609,10 +609,13 @@ def test_alternative_suggestion_can_be_accepted_or_declined(admin):
     assert abs(datetime.fromisoformat(admin.get(f"/api/schedules/{s['id']}").json()["window_start"]) - datetime.fromisoformat(iso(40))).total_seconds() < 5
 
 
-def test_no_reschedule_after_the_window_opens_or_once_started(admin):
+def test_reschedule_is_allowed_while_the_window_is_open_but_not_once_started(admin):
     _, ap, a = approved_app(admin)
     publish(admin, a)
-    s = make_schedule(admin, a)  # window already open
+    s = make_schedule(admin, a)  # window already open: still allowed before the test is started
+    assert ap.get(f"/api/test-invitations/{s['id']}").json()["can_request_reschedule"] is True
+    accepted_start(ap, s)
+    assert ap.get(f"/api/test-invitations/{s['id']}").json()["can_request_reschedule"] is False
     assert ap.post(f"/api/test-invitations/{s['id']}/reschedule", json={"reason": "something came up"}).status_code == 409
 
 
@@ -841,3 +844,13 @@ def test_page_reloads_are_counted_and_shown_with_the_evaluation(admin):
     eid = admin.get(f"/api/schedules/{s['id']}").json()["evaluation_id"]
     m = admin.get(f"/api/evaluations/{eid}").json()["monitoring"]
     assert m["reloads"] == 2 and m["tab_switches"] == 1
+
+
+def test_reschedule_can_still_be_requested_after_the_window_opens_until_the_test_is_started(admin):
+    _, ap, a = approved_app(admin)
+    publish(admin, a)
+    s = make_schedule(admin, a, start=-1, end=3)  # the window is open right now
+    inv = ap.get(f"/api/test-invitations/{s['id']}").json()
+    assert inv["can_request_reschedule"] is True
+    r = ap.post(f"/api/test-invitations/{s['id']}/reschedule", json={"reason": "My internet is down today", "preferred_start": iso(30)})
+    assert r.status_code == 201 and r.json()["reschedules"][0]["status"] == "pending"
