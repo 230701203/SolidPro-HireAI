@@ -318,6 +318,11 @@ class ProfileIn(BaseModel):
     github_url: str | None = Field(default=None, max_length=300)
     highest_qualification: str | None = Field(default=None, max_length=150)
     total_experience_years: float | None = Field(default=None, ge=0, le=60)
+    father_name: str | None = Field(default=None, max_length=100)
+    father_occupation: str | None = Field(default=None, max_length=100)
+    mother_name: str | None = Field(default=None, max_length=100)
+    mother_occupation: str | None = Field(default=None, max_length=100)
+    family_income: int | None = Field(default=None, ge=0, le=10_000_000_000)  # annual, in rupees
     education: list[EducationIn] = Field(default=[], max_length=20)
     experience: list[ExperienceIn] = Field(default=[], max_length=40)
     skills: list[SkillIn] = Field(default=[], max_length=120)
@@ -346,6 +351,26 @@ class ProfileIn(BaseModel):
         v = re.sub(r"\s+", " ", v.strip())
         if len(v) < 5:
             raise ValueError("Enter your full address (at least 5 characters)")
+        return v
+
+    @field_validator("father_name", "mother_name")
+    @classmethod
+    def _parent_name(cls, v: str | None) -> str | None:
+        if v is None or not v.strip():
+            return None
+        v = re.sub(r"\s+", " ", v.strip())
+        if len(v) < 2 or not _CITY_RE.match(v):
+            raise ValueError("Use letters, spaces and . ' - only")
+        return v
+
+    @field_validator("father_occupation", "mother_occupation")
+    @classmethod
+    def _occupation(cls, v: str | None) -> str | None:
+        if v is None or not v.strip():
+            return None
+        v = re.sub(r"\s+", " ", v.strip())
+        if len(v) < 2:
+            raise ValueError("Enter at least 2 characters")
         return v
 
     @field_validator("city", "state", "country")
@@ -392,6 +417,11 @@ class ProfileOut(BaseModel):
     github_url: str | None
     highest_qualification: str | None
     total_experience_years: float | None
+    father_name: str | None = None
+    father_occupation: str | None = None
+    mother_name: str | None = None
+    mother_occupation: str | None = None
+    family_income: int | None = None
     education: list[EducationOut]
     experience: list[ExperienceOut]
     skills: list[SkillOut]

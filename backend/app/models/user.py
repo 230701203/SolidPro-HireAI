@@ -2,6 +2,7 @@ import enum
 from datetime import date, datetime
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     Date,
     DateTime,
@@ -96,6 +97,11 @@ class CandidateProfile(TimestampMixin, Base):
     github_url: Mapped[str | None] = mapped_column(String(300))
     highest_qualification: Mapped[str | None] = mapped_column(String(150))
     total_experience_years: Mapped[float | None] = mapped_column(Float)
+    father_name: Mapped[str | None] = mapped_column(String(100))
+    father_occupation: Mapped[str | None] = mapped_column(String(100))
+    mother_name: Mapped[str | None] = mapped_column(String(100))
+    mother_occupation: Mapped[str | None] = mapped_column(String(100))
+    family_income: Mapped[int | None] = mapped_column(BigInteger)  # annual, in rupees
 
     user: Mapped[User] = relationship(back_populates="candidate_profile")
 
