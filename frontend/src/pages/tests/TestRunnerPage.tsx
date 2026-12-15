@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import AssessmentFeedback from "@/components/AssessmentFeedback";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Camera, EyeOff, Mic, Volume2, WifiOff } from "lucide-react";
@@ -345,7 +346,7 @@ export default function TestRunnerPage() {
       attempt_closed: "This test has already been submitted.",
       session_replaced: "This test was opened in another window or device, so this window is no longer active. Go back to My tests and choose Resume to continue here.",
     };
-    return <div className="mx-auto max-w-lg p-6"><Alert kind={closed === "session_replaced" ? "warning" : "success"}>{text[closed] ?? text.submitted}</Alert><Button className="mt-4" onClick={() => navigate("/my-tests")}>Back to My tests</Button></div>;
+    return <div className="mx-auto max-w-lg p-6"><Alert kind={closed === "session_replaced" ? "warning" : "success"}>{text[closed] ?? text.submitted}</Alert><Button className="mt-4" onClick={() => navigate("/my-tests")}>Back to My tests</Button>{(closed === "submitted" || closed === "time_up") && <AssessmentFeedback attemptId={id} />}</div>;
   }
   if (!data || !questions) return <Spinner variant="page" />;
   if (!session) return <div className="mx-auto max-w-lg p-6"><Alert kind="warning">This window does not hold the session for your test. Open it again from My tests and choose Resume.</Alert><Button className="mt-4" onClick={() => navigate("/my-tests")}>Go to My tests</Button></div>;
