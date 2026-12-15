@@ -130,7 +130,7 @@ export default function App() {
                 <Route path="/schedules/:id" element={<ScheduleDetailPage />} />
               </Route>
               <Route element={<ProtectedRoute permission="review_applications" />}>
-                <Route path="/applicants" element={<Navigate to="/applications?view=applicants" replace />} />
+                <Route path="/applicants" element={<Navigate to="/applications?group=applicant" replace />} />
                 <Route path="/applicants/:id" element={<ApplicantDetailPage />} />
                 <Route path="/applications" element={<ApplicationsPage />} />
                 <Route path="/applications/:id" element={<ApplicationReviewPage />} />
