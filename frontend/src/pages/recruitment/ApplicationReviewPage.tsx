@@ -7,6 +7,7 @@ import { ApplicationStatusBadge } from "@/components/badges";
 import Timeline from "@/components/Timeline";
 import ProfileView from "@/components/ProfileView";
 import DownloadApplicantPdf from "@/components/DownloadApplicantPdf";
+import MonitoringTeam from "@/components/MonitoringTeam";
 import ResumeLinks from "@/components/ResumeLinks";
 import AnalysisPanel from "@/components/AnalysisPanel";
 import AssessmentCard from "@/components/AssessmentCard";
@@ -80,6 +81,7 @@ export default function ApplicationReviewPage() {
         <div className="space-y-6 lg:col-span-2">
           {a.cover_note && <Card className="p-5"><h2 className="mb-2 font-semibold text-slate-900">Cover note</h2><p className="whitespace-pre-line text-sm text-slate-700">{a.cover_note}</p></Card>}
           <Card className="p-5"><h2 className="mb-2 font-semibold text-slate-900">Resume submitted</h2><ResumeLinks resume={a.resume} /><p className="mt-1 text-xs text-slate-500">This is the exact version attached when the applicant applied.</p></Card>
+          <MonitoringTeam candidateId={a.candidate_id} />
           {a.status === "approved" && <AssessmentCard applicationId={a.id} />}
           <AnalysisPanel applicationId={id} />
           {a.candidate && <ProfileView p={a.candidate} />}

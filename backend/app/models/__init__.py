@@ -33,6 +33,7 @@ from app.models.evaluation import (
 )
 from app.models.calendar_note import CalendarNote
 from app.models.feedback import FeedbackEntry
+from app.models.watcher import ApplicantWatcher
 from app.models.referral import Referral
 from app.models.permission import CompanyEmailDomain, EmployeePermission, Permission
 from app.models.recruitment import (
@@ -81,6 +82,7 @@ from app.models.user import (
 __all__ = [
     "CalendarNote",
     "FeedbackEntry",
+    "ApplicantWatcher",
     "Referral",
     "BulkBatch",
     "BulkItem",

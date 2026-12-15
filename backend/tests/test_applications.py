@@ -411,3 +411,40 @@ def test_admin_can_open_an_applicant_by_account_id():
     assert r.status_code == 200 and r.json()["email"] == "byuser@gmail.com"
     assert ap.get(f"/api/applicants/by-user/{uid}").status_code == 403
     assert admin.get("/api/applicants/by-user/999999").status_code == 404
+
+
+def test_only_the_chosen_watchers_are_notified_about_an_applicant():
+    from tests.conftest import make_admin_client
+
+    admin = make_admin_client()
+    rec = recruiter(admin, "rec@solidpro-test.com")  # assigned reviewer of the opening
+    other = recruiter(admin, "other@solidpro-test.com")
+    quiet = recruiter(admin, "quiet@solidpro-test.com")
+    o = make_opening(rec, title="Watched Role")
+    ap = applicant_client("watched@gmail.com")
+    cid = admin.get("/api/applicants", params={"search": "watched@gmail.com"}).json()["items"][0]["candidate_id"]
+
+    # Only admins manage watchers; only active staff may be chosen.
+    assert ap.get(f"/api/applicants/{cid}/watchers").status_code == 403
+    assert rec.put(f"/api/applicants/{cid}/watchers", json={"watchers": []}).status_code == 403
+    assert admin.put(f"/api/applicants/{cid}/watchers", json={"watchers": [{"user_id": user_id(ap), "notify": True}]}).status_code == 422
+    assert admin.get("/api/applicants/999999/watchers").status_code == 404
+
+    body = {"watchers": [{"user_id": user_id(other), "notify": True}, {"user_id": user_id(quiet), "notify": False}]}
+    r = admin.put(f"/api/applicants/{cid}/watchers", json=body)
+    assert r.status_code == 200
+    out = r.json()
+    assert {(w["user_id"], w["notify"]) for w in out["watchers"]} == {(user_id(other), True), (user_id(quiet), False)}
+    assert {s["email"] for s in out["staff"]} >= {"rec@solidpro-test.com", "other@solidpro-test.com"} and "watched@gmail.com" not in str(out["staff"])
+    assert any(n["type"] == "applicant_assigned" for n in other.get("/api/notifications").json()["items"])
+
+    def got(c, t):
+        return any(n["type"] == t for n in c.get("/api/notifications").json()["items"])
+
+    # The application comes in: only the watcher with notify=true hears about it, not the assigned reviewer.
+    ap.post("/api/applications", json={"opening_id": o["id"]})
+    assert got(other, "application_submitted")
+    assert not got(rec, "application_submitted") and not got(quiet, "application_submitted")
+
+    # Clearing the watchers restores the normal routing.
+    assert admin.put(f"/api/applicants/{cid}/watchers", json={"watchers": []}).json()["watchers"] == []
