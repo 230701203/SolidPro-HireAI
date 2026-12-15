@@ -107,7 +107,7 @@ describe("calendar page", () => {
     wrap();
     const post = vi.spyOn(api, "post").mockImplementation(async (_u: string, body: unknown) => {
       const b = body as { note_date: string; body: string };
-      notes = [{ id: 7, note_date: b.note_date, body: b.body, created_at: "2026-12-02T10:00:00Z" }];
+      notes = [{ id: 7, note_date: b.note_date, body: b.body, created_at: "2026-12-02T10:00:00Z", is_public: false, is_mine: true, author_name: "Me" }];
       return { data: notes[0] };
     });
     const del = vi.spyOn(api, "delete").mockImplementation(async () => { notes = []; return { data: null }; });
@@ -116,7 +116,7 @@ describe("calendar page", () => {
     expect(screen.getByRole("button", { name: "Add note" })).toBeDisabled();
     await userEvent.type(box, "Follow up with Jane");
     await userEvent.click(screen.getByRole("button", { name: "Add note" }));
-    expect(post).toHaveBeenCalledWith("/calendar/notes", { note_date: "2026-12-02", body: "Follow up with Jane" });
+    expect(post).toHaveBeenCalledWith("/calendar/notes", { note_date: "2026-12-02", body: "Follow up with Jane", is_public: false });
     expect(await screen.findByText("Follow up with Jane")).toBeInTheDocument();
     expect(screen.getByLabelText("Has a note")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Delete note" }));
@@ -125,7 +125,7 @@ describe("calendar page", () => {
   });
 
   it("edits an existing note in place, and can cancel", async () => {
-    wrap([{ id: 7, note_date: "2026-12-02", body: "Follow up with Jane", created_at: "2026-12-02T10:00:00Z" }]);
+    wrap([{ id: 7, note_date: "2026-12-02", body: "Follow up with Jane", created_at: "2026-12-02T10:00:00Z", is_public: false, is_mine: true, author_name: "Me" }]);
     const patch = vi.spyOn(api, "patch").mockImplementation(async (_u: string, body: unknown) => {
       notes = [{ ...notes[0], body: (body as { body: string }).body }];
       return { data: notes[0] };
@@ -141,7 +141,38 @@ describe("calendar page", () => {
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     await userEvent.type(box, "Call Jane on Monday");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(patch).toHaveBeenCalledWith("/calendar/notes/7", { body: "Call Jane on Monday" });
+    expect(patch).toHaveBeenCalledWith("/calendar/notes/7", { body: "Call Jane on Monday", is_public: false });
     expect(await screen.findByText("Call Jane on Monday")).toBeInTheDocument();
+  });
+
+  it("lets admins and employees post a public note, and applicants cannot", async () => {
+    wrap();
+    const post = vi.spyOn(api, "post").mockImplementation(async (_u: string, body: unknown) => {
+      const b = body as { note_date: string; body: string; is_public: boolean };
+      notes = [{ id: 8, note_date: b.note_date, body: b.body, created_at: "2026-12-02T10:00:00Z", is_public: b.is_public, is_mine: true, author_name: "Me" }];
+      return { data: notes[0] };
+    });
+    await screen.findByText("Test: Jane Doe");
+    await userEvent.type(screen.getByLabelText("Write a note for this day"), "Panel on Friday");
+    await userEvent.click(screen.getByRole("checkbox", { name: /Post as public/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Add note" }));
+    expect(post).toHaveBeenCalledWith("/calendar/notes", expect.objectContaining({ body: "Panel on Friday", is_public: true }));
+    expect(await screen.findByText(/Public/)).toBeInTheDocument();
+  });
+
+  it("shows a colleague's public note with its author and only lets an admin remove it", async () => {
+    wrap([{ id: 9, note_date: "2026-12-02", body: "Office closed at 3pm", created_at: "2026-12-02T10:00:00Z", is_public: true, is_mine: false, author_name: "Priya Nair" }]);
+    expect(await screen.findByText("Office closed at 3pm")).toBeInTheDocument();
+    expect(screen.getByText(/posted by Priya Nair/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit note" })).toBeNull(); // not yours to edit
+    expect(screen.getByRole("button", { name: "Delete note" })).toBeInTheDocument(); // admins moderate
+  });
+
+  it("does not offer public notes to applicants", async () => {
+    role = "applicant";
+    wrap();
+    await screen.findByText("Test: Jane Doe");
+    expect(screen.queryByRole("checkbox", { name: /Post as public/ })).toBeNull();
+    expect(screen.getByText("Only you can see this note.")).toBeInTheDocument();
   });
 });

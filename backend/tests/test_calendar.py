@@ -160,3 +160,38 @@ def test_a_day_holds_a_limited_number_of_notes_and_notes_need_sign_in(admin):
         assert admin.post("/api/calendar/notes", json={"note_date": day, "body": f"n{i}"}).status_code == 201
     assert admin.post("/api/calendar/notes", json={"note_date": day, "body": "one too many"}).status_code == 422
     assert new_client().get("/api/calendar/notes", params={"start": day, "end": day}).status_code == 401
+
+
+def test_public_notes_are_visible_to_admins_and_employees_only(admin):
+    day = date.today().isoformat()
+    window = {"start": day, "end": day}
+    emp = recruiter(admin, "pubnotes.emp@solidpro-test.com", perms=("schedule_tests",))
+    emp2 = recruiter(admin, "pubnotes.emp2@solidpro-test.com", perms=("schedule_tests",))
+    ap = applicant_client("pubnotes.app@gmail.com", complete=False, resume=False)
+
+    pub = emp.post("/api/calendar/notes", json={"note_date": day, "body": "Panel interviews all day Friday", "is_public": True})
+    assert pub.status_code == 201 and pub.json()["is_public"] is True and pub.json()["is_mine"] is True
+    priv = emp.post("/api/calendar/notes", json={"note_date": day, "body": "my private reminder"}).json()
+    assert priv["is_public"] is False
+
+    seen = {n["body"]: n for n in emp2.get("/api/calendar/notes", params=window).json()}
+    assert list(seen) == ["Panel interviews all day Friday"]  # the other employee sees only the public one
+    assert seen["Panel interviews all day Friday"]["is_mine"] is False and seen["Panel interviews all day Friday"]["author_name"]
+    assert {n["body"] for n in admin.get("/api/calendar/notes", params=window).json()} == {"Panel interviews all day Friday"}
+    assert ap.get("/api/calendar/notes", params=window).json() == []  # applicants never see them
+
+    # Applicants cannot post public notes; others cannot edit someone else's note.
+    assert ap.post("/api/calendar/notes", json={"note_date": day, "body": "hi", "is_public": True}).status_code == 403
+    nid = pub.json()["id"]
+    assert emp2.patch(f"/api/calendar/notes/{nid}", json={"body": "hijack"}).status_code == 404
+    assert emp2.delete(f"/api/calendar/notes/{nid}").status_code == 404
+
+    # The author can switch a note between public and private; private again hides it.
+    off = emp.patch(f"/api/calendar/notes/{nid}", json={"body": "Panel interviews all day Friday", "is_public": False})
+    assert off.status_code == 200 and off.json()["is_public"] is False
+    assert emp2.get("/api/calendar/notes", params=window).json() == []
+    emp.patch(f"/api/calendar/notes/{nid}", json={"body": "Panel interviews all day Friday", "is_public": True})
+
+    # An admin can remove a public note (moderation) but not someone's private one.
+    assert admin.delete(f"/api/calendar/notes/{priv['id']}").status_code == 404
+    assert admin.delete(f"/api/calendar/notes/{nid}").status_code == 204
