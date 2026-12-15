@@ -29,7 +29,7 @@ export default function ApplicantDetailPage() {
   if (error || !data) return <Card><ErrorState message={errorMessage(error)} onRetry={() => void refetch()} /></Card>;
   return (
     <>
-      <PageHeader title={data.full_name} description="Applicant profile (read-only)" actions={<div className="flex items-center gap-3">{user?.role === "admin" && <Button variant="secondary" size="sm" loading={busy} onClick={() => void downloadPdf(data.full_name)}><Download className="size-4" /> Download PDF</Button>}<Link to="/applications?view=applicants" className="text-sm text-brand-700 hover:underline">← All applicants</Link></div>} />
+      <PageHeader title={data.full_name} description="Applicant profile (read-only)" actions={<div className="flex items-center gap-3">{user?.role === "admin" && <Button variant="secondary" size="sm" loading={busy} onClick={() => void downloadPdf(data.full_name)}><Download className="size-4" /> Download PDF</Button>}<Link to="/applications?group=applicant" className="text-sm text-brand-700 hover:underline">← All applicants</Link></div>} />
       <ProfileView p={data} />
     </>
   );

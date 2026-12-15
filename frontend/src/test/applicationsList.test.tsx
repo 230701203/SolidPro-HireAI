@@ -10,16 +10,16 @@ const page = (items: unknown[]) => ({ items, total: items.length, page: 1, pages
 beforeEach(() => vi.restoreAllMocks());
 
 describe("Applications page", () => {
-  it("switches between applications and applicants without leaving the page", async () => {
+  it("groups the same list by applicant without leaving the page", async () => {
     vi.spyOn(api, "get").mockImplementation(async (url: string) => url === "/applicants"
       ? { data: page([{ candidate_id: 5, full_name: "Jane Doe", email: "j@x.com", mobile: null, city: "Pune", highest_qualification: "BE", applications_count: 2, created_at: "2026-11-01T00:00:00Z" }]) }
       : { data: page([{ id: 1, candidate_name: "Sam Roe", candidate_email: "s@x.com", opening_title: "Python Developer", category_name: "Eng", status: "submitted", submitted_at: "2026-11-02T00:00:00Z", referred_by: null }]) });
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={["/applications"]}><Routes><Route path="/applications" element={<ApplicationsPage />} /></Routes></MemoryRouter></QueryClientProvider>);
     expect(await screen.findByText("Sam Roe")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("tab", { name: "By applicant" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Group by applicant" }));
     expect(await screen.findByText("Jane Doe")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Jane Doe" })).toHaveAttribute("href", "/applicants/5");
-    await userEvent.click(screen.getByRole("tab", { name: "Applications" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Group by applicant" }));
     expect(await screen.findByText("Sam Roe")).toBeInTheDocument();
   });
 });
