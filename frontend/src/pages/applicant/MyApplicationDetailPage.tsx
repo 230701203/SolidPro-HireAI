@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage } from "@/services/api";
 import { Alert, Button, Card, ConfirmDialog, ErrorState, Field, PageHeader, Spinner, Textarea } from "@/components/ui";
 import { ApplicationStatusBadge } from "@/components/badges";
+import ApplicantNextSteps from "@/components/ApplicantNextSteps";
 import Timeline from "@/components/Timeline";
 import ResumeLinks from "@/components/ResumeLinks";
 import { useToast } from "@/components/Toast";
@@ -38,6 +39,7 @@ export default function MyApplicationDetailPage() {
       <div className="mb-4 flex items-center gap-3"><ApplicationStatusBadge status={a.status} />{!final && <Button size="sm" variant="secondary" onClick={() => setConfirm(true)}>Withdraw</Button>}</div>
       {a.status === "approved" && <div className="mb-4"><Alert kind="success">Your application was approved. {a.decision_reason}</Alert></div>}
       {a.status === "rejected" && <div className="mb-4"><Alert kind="info">Your application was not selected. {a.decision_reason}</Alert></div>}
+      <ApplicantNextSteps application={a} />
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           {a.status === "info_requested" && (
