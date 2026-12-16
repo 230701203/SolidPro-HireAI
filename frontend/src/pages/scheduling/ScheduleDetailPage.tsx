@@ -162,7 +162,7 @@ export default function ScheduleDetailPage() {
                 {recs.map((r) => (
                   <li key={r.id} className="flex flex-wrap items-center gap-3 text-sm">
                     <span className="w-44 text-slate-600">Sentence {r.question_id} · take {r.attempt_no}</span>
-                    <RecordingPlayer id={r.id} label={`Recording for question ${r.question_id}, take ${r.attempt_no}`} />
+                    <RecordingPlayer id={r.id} durationMs={r.duration_ms} label={`Recording for question ${r.question_id}, take ${r.attempt_no}`} />
                   </li>
                 ))}
               </ul>

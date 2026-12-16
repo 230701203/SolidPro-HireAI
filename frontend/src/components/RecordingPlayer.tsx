@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Play } from "lucide-react";
 
 function sniffType(b: Uint8Array): string | null {
   const at = (i: number, t: string) => [...t].every((c, k) => b[i + k] === c.charCodeAt(0));
@@ -14,8 +15,12 @@ function looksLikeAudio(b: Uint8Array): boolean {
   return (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) || at(0, "OggS") || at(4, "ftyp") || (at(0, "RIFF") && at(8, "WAVE"));
 }
 
+const clock = (ms: number) => { const s = Math.max(1, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+
 /** Plays one applicant recording. If the browser cannot load it, ask the server why and say so, instead of showing a dead player. */
-export default function RecordingPlayer({ id, label }: { id: number; label: string }) {
+export default function RecordingPlayer({ id, label, durationMs }: { id: number; label: string; durationMs?: number | null }) {
+  // Listening is logged, so no audio is fetched just to read its length: show the saved length until someone presses play.
+  const [started, setStarted] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const src = `/api/recordings/${id}/file`;
   // Second chance: download the whole file and play it from memory. This avoids streaming (range requests, proxies, response headers).
@@ -66,6 +71,14 @@ export default function RecordingPlayer({ id, label }: { id: number; label: stri
       </span>
     );
   }
-  return <audio controls preload={local ? "auto" : "none"} src={local ?? src} autoPlay={local !== null} aria-label={label}
+  if (durationMs && !started) {
+    return (
+      <button type="button" onClick={() => setStarted(true)} aria-label={`Play ${label}, ${clock(durationMs)}`}
+        className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-4 py-2 text-sm text-slate-900 hover:bg-slate-100">
+        <Play className="size-4" aria-hidden="true" /> <span className="tabular-nums">0:00 / {clock(durationMs)}</span>
+      </button>
+    );
+  }
+  return <audio controls preload={started || local ? "auto" : "none"} src={local ?? src} autoPlay={started || local !== null} aria-label={label}
     onError={() => void (triedLocal.current ? explain() : loadLocally())} />;
 }

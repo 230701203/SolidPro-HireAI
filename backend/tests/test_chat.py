@@ -1,3 +1,5 @@
+from app.database import SessionLocal
+from app.models import AccountStatus, User
 from tests.conftest import applicant_client, approved_employee, make_admin_client, make_opening, recruiter, user_id
 
 
@@ -50,3 +52,19 @@ def test_chat_rules_between_applicants_employees_and_admins():
     # An applicant who has not been messaged by an employee sees that employee as blocked once the thread exists only via admin.
     info = other_ap.get(f"/api/chat/with/{e_id}").json()
     assert info["can_write"] is False and info["conversation_id"] is None
+
+
+def test_admin_can_message_any_user_even_an_inactive_one():
+    admin = make_admin_client()
+    emp = recruiter(admin, "chat-any@solidpro-test.com")
+    ap = applicant_client("chat-any@gmail.com")
+    a_id, e_id = user_id(ap), user_id(emp)
+    with SessionLocal() as db:
+        db.get(User, a_id).status = AccountStatus.SUSPENDED
+        db.commit()
+
+    listed = {p["user_id"]: p for p in admin.get("/api/chat/contacts").json()}  # no search needed
+    assert listed[a_id]["active"] is False and listed[e_id]["active"] is True
+    assert _send(admin, a_id).status_code == 201
+    assert _send(emp, a_id).status_code == 403
+    assert a_id not in [p["user_id"] for p in emp.get("/api/chat/contacts", params={"search": "chat-any"}).json()]

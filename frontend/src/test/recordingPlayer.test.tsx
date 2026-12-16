@@ -36,6 +36,15 @@ describe("RecordingPlayer", () => {
     expect(container.querySelector("audio")).not.toBeNull();
   });
 
+  it("shows the saved length before anything is loaded, then plays", () => {
+    const { container } = render(<RecordingPlayer id={4} label="Answer 1" durationMs={12300} />);
+    expect(container.querySelector("audio")).toBeNull();
+    const play = screen.getByRole("button", { name: "Play Answer 1, 0:12" });
+    expect(play).toHaveTextContent("0:00 / 0:12");
+    fireEvent.click(play);
+    expect(container.querySelector("audio")?.getAttribute("src")).toBe("/api/recordings/4/file");
+  });
+
   const reply = (bytes: number[], total: number) => vi.fn().mockResolvedValue({
     ok: true, status: 206, headers: { get: () => `bytes 0-63/${total}` }, arrayBuffer: async () => new Uint8Array(bytes).buffer,
   });

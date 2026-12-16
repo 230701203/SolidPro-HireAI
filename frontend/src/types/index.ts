@@ -505,7 +505,7 @@ export interface SpeechView {
 export interface EvalItem {
   id: number; question_id: number; section: string; position: number; text: string; options: string[] | null; selected_index: number | null; selected_text: string | null;
   correct_index: number | null; correct_text: string | null; is_correct: boolean | null; unanswered: boolean; max_marks: number; auto_marks: number | null; final_marks: number | null;
-  overridden: boolean; needs_review: boolean; review_note: string | null; stt_status: string; speech: SpeechView | null; recordings: { id: number; attempt_no: number; is_final: boolean }[];
+  overridden: boolean; needs_review: boolean; review_note: string | null; stt_status: string; speech: SpeechView | null; recordings: { id: number; attempt_no: number; is_final: boolean; duration_ms?: number | null }[];
   writing?: { text: string; words: number; min_words: number; max_words: number } | null; q_type?: string | null;
 }
 export interface EvalListItem {
@@ -649,6 +649,6 @@ export interface StaffOption { user_id: number; full_name: string; email: string
 export interface WatcherItem { user_id: number; notify: boolean }
 export interface WatchersData { watchers: WatcherItem[]; staff: StaffOption[] }
 
-export interface ChatPerson { user_id: number; full_name: string; role: string }
+export interface ChatPerson { user_id: number; full_name: string; role: string ; active?: boolean}
 export interface ChatMessage { id: number; conversation_id: number; sender_id: number | null; body: string; created_at: string; mine: boolean }
 export interface ChatConversation { id: number; other: ChatPerson; last_message: string | null; last_message_at: string | null; unread: number; can_reply: boolean; reply_blocked_reason: string | null }

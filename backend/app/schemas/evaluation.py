@@ -60,6 +60,7 @@ class RecordingRef(BaseModel):
     id: int
     attempt_no: int
     is_final: bool
+    duration_ms: int | None = None
 
 
 class WritingView(BaseModel):

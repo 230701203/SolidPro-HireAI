@@ -7,6 +7,7 @@ class ChatPerson(BaseModel):
     user_id: int
     full_name: str
     role: str
+    active: bool = True
 
 
 class ChatSend(BaseModel):

@@ -415,7 +415,7 @@ def detail(db: Session, user: User, ev: EvaluationResult) -> EvaluationDetail:
             selected_text=opts[i.selected_index] if opts and i.selected_index is not None else None, correct_index=q.get("correct_index") if opts else None,
             correct_text=opts[q["correct_index"]] if opts else None, is_correct=i.is_correct, unanswered=i.unanswered, max_marks=i.max_marks, auto_marks=i.auto_marks,
             final_marks=i.final_marks, overridden=i.overridden, needs_review=i.needs_review, review_note=i.review_note, stt_status=i.stt_status,
-            speech=SpeechView(**sp) if sp else None, recordings=[RecordingRef(id=r.id, attempt_no=r.attempt_no, is_final=r.is_final) for r in recs.get(i.question_id, [])],
+            speech=SpeechView(**sp) if sp else None, recordings=[RecordingRef(id=r.id, attempt_no=r.attempt_no, is_final=r.is_final, duration_ms=r.length_ms) for r in recs.get(i.question_id, [])],
             writing=WritingView(**wr) if wr else None, q_type=q.get("q_type"),
         ))
     pos = {i.id: i for i in items}

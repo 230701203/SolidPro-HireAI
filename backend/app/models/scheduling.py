@@ -162,6 +162,15 @@ class AttemptRecording(Base):
     is_final: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
+    @property
+    def length_ms(self) -> int | None:
+        """The stored duration; for a WAV saved without one, worked out from its size (16 kHz mono 16-bit, as we record)."""
+        if self.duration_ms:
+            return self.duration_ms
+        if self.mime == "audio/wav" and self.size_bytes > 44:
+            return (self.size_bytes - 44) // 32
+        return None
+
 
 class AttemptSnapshot(Base):
     """A still photo taken from the applicant's camera during a test, so reviewers can see who sat it.

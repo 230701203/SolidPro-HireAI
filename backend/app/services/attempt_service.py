@@ -342,7 +342,7 @@ async def upload_recording(db: Session, user: User, attempt_id: int, question_id
 
 
 def _rec_out(r: AttemptRecording) -> RecordingOut:
-    return RecordingOut(id=r.id, question_id=r.question_id, attempt_no=r.attempt_no, size_bytes=r.size_bytes, duration_ms=r.duration_ms, mime=r.mime, created_at=r.created_at)
+    return RecordingOut(id=r.id, question_id=r.question_id, attempt_no=r.attempt_no, size_bytes=r.size_bytes, duration_ms=r.length_ms, mime=r.mime, created_at=r.created_at)
 
 
 # ---- events / submit -------------------------------------------------------------------------------

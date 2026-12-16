@@ -3,7 +3,8 @@
 Who may message whom:
 * admins and employees: each other, any time;
 * applicants: any admin; an employee only after that employee has written to them first (they can then reply);
-* admins: any applicant; employees: applicants of the openings they are assigned to.
+* admins: anyone, whatever their account status (an inactive person reads it once they can sign in);
+* employees: applicants of the openings they are assigned to.
 Applicants never chat with each other.
 """
 
@@ -44,6 +45,8 @@ def reply_block(db: Session, sender: User, other: User) -> str | None:
     """None when `sender` may write to `other`, else the reason in plain words."""
     if sender.id == other.id:
         return "You cannot message yourself."
+    if sender.role == Role.ADMIN and sender.status == AccountStatus.ACTIVE:
+        return None
     if other.status != AccountStatus.ACTIVE or sender.status != AccountStatus.ACTIVE:
         return "This person's account is not active."
     roles = {sender.role, other.role}
@@ -157,16 +160,19 @@ def unread_total(db: Session, user_id: int) -> int:
 def contacts(db: Session, user: User, search: str | None) -> list[ChatPerson]:
     """People this user may start a conversation with."""
     like = f"%{search.strip()}%" if search and search.strip() else None
-    q = select(User).where(User.status == AccountStatus.ACTIVE, User.id != user.id)
+    is_admin = user.role == Role.ADMIN
+    q = select(User).where(User.id != user.id)
+    if not is_admin:  # admins see every account; everyone else only active ones
+        q = q.where(User.status == AccountStatus.ACTIVE)
     if user.role == Role.APPLICANT:
         q = q.where(User.role == Role.ADMIN)
-    else:
-        q = q.where(User.role.in_(STAFF) if not like else User.role.in_([Role.ADMIN, Role.EMPLOYEE, Role.APPLICANT]))
+    elif not is_admin and not like:
+        q = q.where(User.role.in_(STAFF))
     if like:
         q = q.where(or_(User.full_name.ilike(like), User.email.ilike(like)))
     people = []
-    for u in db.scalars(q.order_by(User.full_name, User.id).limit(40)).all():
+    for u in db.scalars(q.order_by(User.full_name, User.id).limit(200 if is_admin else 40)).all():
         if u.role == Role.APPLICANT and reply_block(db, user, u):
             continue
-        people.append(ChatPerson(user_id=u.id, full_name=u.full_name, role=u.role.value))
+        people.append(ChatPerson(user_id=u.id, full_name=u.full_name, role=u.role.value, active=u.status == AccountStatus.ACTIVE))
     return people

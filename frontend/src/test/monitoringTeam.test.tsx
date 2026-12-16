@@ -23,10 +23,13 @@ describe("Monitoring team", () => {
     wrap();
     const eve = await screen.findByRole("checkbox", { name: "Notify: Eve Employee" });
     expect(eve).toBeChecked();
-    expect(screen.getByRole("checkbox", { name: "Notify: Ed Employee" })).toBeDisabled();
+    expect(screen.queryByRole("checkbox", { name: "Notify: Ed Employee" })).toBeNull();
     const save = screen.getByRole("button", { name: "Save" });
     expect(save).toBeDisabled();
     await userEvent.click(eve); // keep monitoring Eve but stop notifying her
+    await userEvent.click(screen.getByRole("button", { name: /1 person selected/ }));
+    await userEvent.type(screen.getByLabelText("Search people"), "ed@");
+    expect(screen.queryByRole("checkbox", { name: "Monitor: Ada Admin" })).toBeNull();
     await userEvent.click(screen.getByRole("checkbox", { name: "Monitor: Ed Employee" }));
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(put).toHaveBeenCalledWith("/applicants/9/watchers", { watchers: [{ user_id: 2, notify: false }, { user_id: 3, notify: true }] }));

@@ -86,7 +86,7 @@ export function ItemCard({ item, canEdit, evalId, onOverride }: { item: EvalItem
           {item.recordings.map((r) => (
             <div key={r.id} className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
               <span>Take {r.attempt_no}{r.is_final ? " (scored)" : ""}</span>
-              <RecordingPlayer id={r.id} label={`Recording for question ${item.position}, take ${r.attempt_no}`} />
+              <RecordingPlayer id={r.id} durationMs={r.duration_ms} label={`Recording for question ${item.position}, take ${r.attempt_no}`} />
             </div>
           ))}
           {item.recordings.length > 0 && <p className="text-xs text-slate-500">Judge the content repeated, never the accent. Each playback is logged.</p>}

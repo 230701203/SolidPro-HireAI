@@ -112,7 +112,7 @@ function NewChat({ onBack, onPick }: { onBack: () => void; onPick: (p: ChatPerso
           : <ul className="divide-y divide-slate-100">{data.map((p) => (
             <li key={p.user_id}><button type="button" onClick={() => onPick(p)} className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-slate-50">
               <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-sm font-semibold text-slate-700">{p.full_name.slice(0, 1).toUpperCase()}</span>
-              <span className="min-w-0"><span className="block truncate text-sm font-medium text-slate-900">{p.full_name}</span><span className="block text-xs text-slate-500">{roleLabel(p.role)}</span></span>
+              <span className="min-w-0"><span className="block truncate text-sm font-medium text-slate-900">{p.full_name}</span><span className="block text-xs text-slate-500">{roleLabel(p.role)}{p.active === false && " · Account not active"}</span></span>
             </button></li>))}</ul>}
       </div>
     </>
