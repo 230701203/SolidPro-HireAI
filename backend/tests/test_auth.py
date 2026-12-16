@@ -125,8 +125,6 @@ def test_registration_validation(client):
     assert r.status_code == 422 and "password" in r.json()["error"]["fields"]
     r = register(client, "terms@gmail.com", terms=False)
     assert r.status_code == 422 and "accept_terms" in r.json()["error"]["fields"]
-    r = register(client, "nomobile@gmail.com", mobile=None)
-    assert r.status_code == 422 and "mobile" in r.json()["error"]["fields"]
     r = register(client, "badmobile@gmail.com", mobile="abc")
     assert r.status_code == 422 and "mobile" in r.json()["error"]["fields"]
     r = client.post("/api/auth/register", json={"full_name": "X Y", "email": "not-an-email", "password": STRONG_PW, "accept_terms": True})
@@ -331,12 +329,24 @@ def test_login_stays_lenient_so_existing_accounts_are_never_locked_out(client):
     assert client.post("/api/auth/login", json={"email": "a" * 250 + "@example.org", "password": "x"}).status_code == 422
 
 
-def test_candidates_must_give_degree_10th_and_12th_or_diploma_when_registering(client):
+def test_sign_up_only_needs_name_email_and_password_then_details_come_after_login(client):
+    body = dict(full_name="Asha Kumar", email="asha.first@gmail.com", password="Kd8#vLm2Qx9z", accept_terms=True)
+    assert client.post("/api/auth/register", json=body).status_code == 201  # no mobile, no education
+    assert verify(client, body["email"]).status_code == 200
+    assert login(client, body["email"], body["password"]).status_code == 200
+    p = client.get("/api/applicants/profile").json()
+    assert p["mobile"] is None and p["education"] == [] and {"Mobile number", "10th details"} <= set(p["missing"])
+    # The profile form then collects them.
+    edu = [{"degree": "10th", "institution": "ABC School", "department": "CBSE", "graduation_year": 2016, "grade": "88%"}]
+    r = client.put("/api/applicants/profile", json={"mobile": "+919876543210", "education": edu})
+    assert r.status_code == 200 and r.json()["mobile"] == "+91 9876543210" and r.json()["education"][0]["degree"] == "10th"
+    assert client.put("/api/applicants/profile", json={"mobile": "abc", "education": []}).status_code == 422
+    assert client.put("/api/applicants/profile", json={"mobile": "", "education": edu}).json()["mobile"] == "+91 9876543210"  # blank leaves it alone
+
+
+def test_education_given_at_registration_is_still_validated_and_saved(client):
     import copy
     base = dict(full_name="Asha Kumar", email="asha.kumar@gmail.com", password="Kd8#vLm2Qx9z", mobile="+919876543210", accept_terms=True)
-    # Missing entirely.
-    r = client.post("/api/auth/register", json=base)
-    assert r.status_code == 422 and "education" in r.json()["error"]["fields"]
     # A blank grade or board is refused.
     for path, bad in ((("tenth", "grade"), ""), (("degree", "department"), ""), (("twelfth", "department"), None), (("twelfth", "graduation_year"), None)):
         edu = copy.deepcopy(REGISTRATION_EDUCATION)

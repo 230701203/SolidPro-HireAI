@@ -19,6 +19,14 @@ const schema = z.object({
 });
 type Form = z.infer<typeof schema>;
 
+/** True when the applicant has not yet given the mobile number or school/degree details that sign-up no longer asks for. */
+async function needsDetails(): Promise<boolean> {
+  try {
+    const { data } = await api.get<{ missing: string[] }>("/applicants/profile");
+    return data.missing.some((m) => m === "Mobile number" || m === "10th details" || m === "12th or diploma details" || m === "At least one education entry");
+  } catch { return false; }
+}
+
 export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -38,7 +46,10 @@ export default function LoginPage() {
     try {
       const user = await login(v.email, v.password, v.remember_me);
       const from = (location.state as { from?: string } | null)?.from;
-      navigate(user.must_change_password ? "/change-password" : from && from !== "/login" ? from : "/dashboard", { replace: true });
+      if (user.must_change_password) { navigate("/change-password", { replace: true }); return; }
+      // Sign-up only asked for a name and email; on the first sign-in an applicant is taken to finish their details.
+      if (user.role === "applicant" && (await needsDetails())) { navigate("/applicant/profile", { replace: true, state: { welcome: true } }); return; }
+      navigate(from && from !== "/login" ? from : "/dashboard", { replace: true });
     } catch (e) {
       // The server can refuse a field (for example an address that is not an email). Mark that field instead of only
       // showing a banner that points at fields nobody can see.

@@ -31,7 +31,7 @@ describe("Applicant profile page", () => {
 const degree = { id: 1, degree: "B.E.", institution: "REC", department: "CSE", graduation_year: 2024, grade: "8.5 CGPA" };
 const school = (id: number, d: string, dept = "State Board") => ({ id, degree: d, institution: "St Mary", department: dept, graduation_year: d === "10th" ? 2020 : 2022, grade: "90%" });
 const full = (education: unknown[]) => ({
-  ...profile, date_of_birth: "2000-01-01", address: "12 Anna Salai", state: "Tamil Nadu", country: "India", highest_qualification: "B.E.", total_experience_years: 0,
+  ...profile, mobile: "+91 9876543210", date_of_birth: "2000-01-01", address: "12 Anna Salai", state: "Tamil Nadu", country: "India", highest_qualification: "B.E.", total_experience_years: 0,
   linkedin_url: "https://www.linkedin.com/in/dev", education, completion: 80, missing: [],
 });
 function open(data: unknown) {
@@ -64,5 +64,20 @@ describe("School-level details on the profile (existing accounts)", () => {
     const edu = (put.mock.calls[0][1] as { education: { degree: string; department: string }[] }).education;
     expect(edu.map((e) => e.degree).sort()).toEqual(["10th", "B.E.", "Diploma"]);
     expect(edu.find((e) => e.degree === "Diploma")?.department).toBe("Mechanical");
+  });
+});
+
+
+describe("Mobile number on the profile (asked for after sign-up)", () => {
+  it("is required, and is sent with the profile", async () => {
+    const put = vi.spyOn(api, "put").mockResolvedValue({ data: {} });
+    open({ ...full([degree, school(2, "10th"), school(3, "12th")]), mobile: null });
+    await userEvent.click((await screen.findAllByRole("button", { name: /^Save/ }))[0]);
+    expect(await screen.findByText("Enter your mobile number")).toBeInTheDocument();
+    expect(put).not.toHaveBeenCalled();
+    await userEvent.type(screen.getByLabelText("Mobile number"), "9876543210");
+    await userEvent.click(screen.getAllByRole("button", { name: /^Save/ })[0]);
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+    expect(put.mock.calls[0][1]).toMatchObject({ mobile: "+91 9876543210" });
   });
 });

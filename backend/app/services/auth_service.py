@@ -57,14 +57,7 @@ def register(db: Session, data: RegisterRequest, background: BackgroundTasks, re
         raise AppError(409, "email_taken", "An account with this email already exists.")
 
     is_employee = is_company_email(db, email)
-    if not is_employee and not data.mobile:
-        raise AppError(422, "validation_error", "Please correct the highlighted fields.", fields={"mobile": "Mobile number is required"})
-
-    if not is_employee and data.education is None:
-        raise AppError(
-            422, "validation_error", "Please correct the highlighted fields.",
-            fields={"education": "Degree, 10th and 12th (or diploma) details are required"},
-        )
+    # Sign-up only needs a name, an email and a password. Mobile and education are asked for after the first sign-in.
 
     user = User(
         email=email,
