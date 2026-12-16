@@ -79,6 +79,27 @@ function toForm(p: Profile): Form {
   };
 }
 
+/** Mirrors the server's completion checks so the bar moves as the form is filled in. */
+function liveCompletion(v: Partial<Form> | undefined, resumeCount: number): { completion: number; missing: string[] } {
+  const t = (x?: string) => (x ?? "").trim() !== "";
+  const school = (e?: { institution?: string; graduation_year?: string }) => !!e && t(e.institution) && t(e.graduation_year);
+  const checks: Record<string, boolean> = {
+    "Mobile number": t(v?.mobile),
+    "City and country": t(v?.city) && t(v?.country),
+    "Highest qualification": t(v?.highest_qualification),
+    "At least one education entry": (v?.education ?? []).some((e) => t(e?.degree) && t(e?.institution)),
+    "10th details": school(v?.tenth),
+    "12th or diploma details": school(v?.twelfth),
+    "At least one technical skill": (v?.skills_technical ?? []).length > 0,
+    "Total experience (0 for freshers)": t(v?.total_experience_years),
+    "LinkedIn, GitHub or portfolio link": t(v?.linkedin_url) || t(v?.github_url) || t(v?.portfolio_url),
+    "Work, internship or project entry": (v?.experience ?? []).some((x) => t(x?.title)),
+    "Uploaded resume": resumeCount > 0,
+  };
+  const missing = Object.keys(checks).filter((k) => !checks[k]);
+  return { completion: Math.round((100 * (Object.keys(checks).length - missing.length)) / Object.keys(checks).length), missing };
+}
+
 const MAX_MB = 5;
 const OK_EXT = [".pdf", ".docx"];
 
@@ -89,7 +110,7 @@ function ResumeUpload({ resumes }: { resumes: Resume[] }) {
   const [err, setErr] = useState<string | null>(null);
   const up = useMutation({
     mutationFn: async (f: File) => { const fd = new FormData(); fd.append("file", f); return (await api.post<Resume>("/applicants/resumes", fd)).data; },
-    onSuccess: () => { toast.success("Resume uploaded."); void qc.invalidateQueries({ queryKey: ["my-profile"] }); },
+    onSuccess: () => { toast.success("Resume uploaded."); void qc.invalidateQueries({ queryKey: ["my-profile"] }); void qc.invalidateQueries({ queryKey: ["dashboard"] }); },
     onError: (e) => setErr(errorMessage(e)),
   });
   const pick = (f?: File) => {
@@ -127,9 +148,12 @@ export default function ProfileEditPage() {
   const exp = useFieldArray({ control, name: "experience" });
   const country = useWatch({ control, name: "country" }) ?? "";
   const kind = useWatch({ control, name: "twelfth_kind" });
+  const watched = useWatch({ control }) as Partial<Form>;
 
   if (isLoading) return <Spinner variant="page" />;
   if (error || !p) return <Card><ErrorState message={errorMessage(error)} onRetry={() => void refetch()} /></Card>;
+
+  const live = liveCompletion(watched, p.resumes.length);
 
   const onSubmit = async (v: Form): Promise<boolean> => {
     setServerError(null);
@@ -167,9 +191,9 @@ export default function ProfileEditPage() {
       <PageHeader title="My profile" description="Keep this up to date. Recruiters see it when you apply." />
       {welcome && <div className="mb-4"><Alert kind="info"><strong>Welcome!</strong> Your email is verified. Please add your mobile number and education details (degree, 10th and 12th or diploma) to finish setting up. You will need them to apply.</Alert></div>}
       <Card className="mb-6 p-5">
-        <div className="flex items-center justify-between text-sm"><span className="font-medium text-slate-900">Profile completion</span><span className="tabular-nums">{p.completion}%</span></div>
-        <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={p.completion} aria-valuemin={0} aria-valuemax={100} aria-label="Profile completion"><div className="h-full bg-brand-600" style={{ width: `${p.completion}%` }} /></div>
-        {p.missing.length > 0 && <p className="mt-2 text-xs text-slate-500">Still to add: {p.missing.join(", ")}</p>}
+        <div className="flex items-center justify-between text-sm"><span className="font-medium text-slate-900">Profile completion</span><span className="tabular-nums">{live.completion}%</span></div>
+        <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={live.completion} aria-valuemin={0} aria-valuemax={100} aria-label="Profile completion"><div className="h-full bg-brand-600" style={{ width: `${live.completion}%` }} /></div>
+        {live.missing.length > 0 && <p className="mt-2 text-xs text-slate-500">Still to add: {live.missing.join(", ")}</p>}
       </Card>
       <div className="space-y-6">
         <ResumeUpload resumes={p.resumes} />

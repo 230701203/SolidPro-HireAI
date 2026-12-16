@@ -103,3 +103,13 @@ describe("Family details on the profile", () => {
     expect(put).not.toHaveBeenCalled();
   });
 });
+
+describe("Profile completion bar", () => {
+  it("moves as the form is filled in, without saving", async () => {
+    open({ ...full([degree, school(2, "10th"), school(3, "12th")]), mobile: null, completion: 50, missing: ["Mobile number"] });
+    const bar = await screen.findByRole("progressbar", { name: "Profile completion" });
+    const before = Number(bar.getAttribute("aria-valuenow"));
+    await userEvent.type(screen.getByLabelText("Mobile number"), "9876543210");
+    await waitFor(() => expect(Number(screen.getByRole("progressbar", { name: "Profile completion" }).getAttribute("aria-valuenow"))).toBeGreaterThan(before));
+  });
+});
