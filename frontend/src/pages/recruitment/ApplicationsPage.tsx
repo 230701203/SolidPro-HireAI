@@ -6,8 +6,8 @@ import { api, errorMessage } from "@/services/api";
 import { Card, EmptyState, ErrorState, PageHeader, Pagination, Select, Spinner, TableWrap, TextInput, td, th, useDebounced } from "@/components/ui";
 import { ApplicationStatusBadge } from "@/components/badges";
 import { formatDate } from "@/utils/format";
-import { APPLICATION_STATUS_LABELS } from "@/utils/labels";
-import type { ApplicationListItem, ApplicationStatus, Page } from "@/types";
+import { APPLICATION_STATUS_FILTERS } from "@/utils/labels";
+import type { ApplicationListItem, Page } from "@/types";
 
 /** Review applications for the openings you can access. */
 export default function ApplicationsPage() {
@@ -34,7 +34,7 @@ export default function ApplicationsPage() {
           </div>
           <Select aria-label="Filter by status" className="w-full sm:w-48" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">All statuses</option>
-            {(Object.keys(APPLICATION_STATUS_LABELS) as ApplicationStatus[]).map((s) => <option key={s} value={s}>{APPLICATION_STATUS_LABELS[s]}</option>)}
+            {APPLICATION_STATUS_FILTERS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
           </Select>
         </div>
         {isLoading ? <Spinner /> : error || !data ? <ErrorState message={errorMessage(error)} onRetry={() => void refetch()} /> : data.items.length === 0 ? (

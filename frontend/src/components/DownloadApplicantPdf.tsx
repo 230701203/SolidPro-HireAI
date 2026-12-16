@@ -5,7 +5,7 @@ import { Button } from "@/components/ui";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/components/Toast";
 
-/** Admin-only: downloads the applicant's profile and current resume as one PDF. Renders nothing for other roles. */
+/** Admin-only (button reads "Download applicant data as PDF"): downloads the applicant's profile and current resume as one PDF. Renders nothing for other roles. */
 export default function DownloadApplicantPdf({ candidateId, name }: { candidateId: number; name: string }) {
   const { user } = useAuth();
   const toast = useToast();
@@ -21,5 +21,5 @@ export default function DownloadApplicantPdf({ candidateId, name }: { candidateI
       URL.revokeObjectURL(url);
     } catch (e) { toast.error(errorMessage(e)); } finally { setBusy(false); }
   };
-  return <Button variant="secondary" size="sm" loading={busy} onClick={() => void download()}><Download className="size-4" /> Download PDF</Button>;
+  return <Button variant="secondary" size="sm" loading={busy} onClick={() => void download()}><Download className="size-4" /> Download applicant data as PDF</Button>;
 }

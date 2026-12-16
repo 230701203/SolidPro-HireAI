@@ -1,24 +1,33 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api, errorMessage } from "@/services/api";
-import { Card, EmptyState, ErrorState, PageHeader, Pagination, Spinner, TableWrap, td, th } from "@/components/ui";
+import { useResetPage, useUrlPage, useUrlState } from "@/hooks/useUrlState";
+import { APPLICATION_STATUS_FILTERS } from "@/utils/labels";
+import { Card, EmptyState, Select, ErrorState, PageHeader, Pagination, Spinner, TableWrap, td, th } from "@/components/ui";
 import { ApplicationStatusBadge } from "@/components/badges";
 import { formatDate } from "@/utils/format";
 import type { ApplicationListItem, Page } from "@/types";
 
 export default function MyApplicationsPage() {
-  const [page, setPage] = useState(1);
+  const [status, setStatus] = useUrlState("status");
+  const [page, setPage] = useUrlPage();
+  useResetPage(setPage, [status]);
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ["my-applications", page],
-    queryFn: async () => (await api.get<Page<ApplicationListItem>>("/applications", { params: { page, page_size: 15 } })).data,
+    queryKey: ["my-applications", status, page],
+    queryFn: async () => (await api.get<Page<ApplicationListItem>>("/applications", { params: { status: status || undefined, page, page_size: 15 } })).data,
   });
   return (
     <>
       <PageHeader title="My applications" description="Track where each application stands." />
       <Card>
+        <div className="border-b border-slate-200 p-4">
+          <Select aria-label="Filter by status" className="w-full sm:w-64" value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="">All statuses</option>
+            {APPLICATION_STATUS_FILTERS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+          </Select>
+        </div>
         {isLoading ? <Spinner /> : error || !data ? <ErrorState message={errorMessage(error)} onRetry={() => void refetch()} /> : data.items.length === 0 ? (
-          <EmptyState title="You haven't applied yet" description="Browse open positions and apply." action={<Link to="/jobs" className="text-sm font-medium text-brand-700 hover:underline">Browse jobs</Link>} />
+          <EmptyState title={status ? "No applications with this status" : "You haven't applied yet"} description={status ? "Try another status." : "Browse open positions and apply."} action={<Link to="/jobs" className="text-sm font-medium text-brand-700 hover:underline">Browse jobs</Link>} />
         ) : (
           <>
             <TableWrap>

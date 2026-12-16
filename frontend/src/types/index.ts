@@ -291,6 +291,11 @@ export interface Profile {
   github_url: string | null;
   highest_qualification: string | null;
   total_experience_years: number | null;
+  father_name: string | null;
+  father_occupation: string | null;
+  mother_name: string | null;
+  mother_occupation: string | null;
+  family_income: number | null;
   education: Education[];
   experience: Experience[];
   skills: Skill[];
@@ -506,7 +511,10 @@ export interface EvalItem {
 export interface EvalListItem {
   id: number; application_id: number; schedule_id: number; candidate_name: string; opening_title: string; test_date: string | null; status: "draft" | "final";
   total_marks: number; total_obtained: number; percentage: number | null; unresolved: number; released: boolean; application_status: ApplicationStatus;
+  reviewer_id: number | null; reviewer_name: string | null; assigned_at: string | null;
 }
+export interface QueueSummary { unassigned: number; mine: number; in_review: number; approved: number }
+export interface ReviewerOption { user_id: number; full_name: string; role: string }
 export interface EvalDetail extends EvalListItem {
   candidate_feedback: AssessmentFeedback | null;
   monitoring: MonitoringSummary | null;
@@ -640,3 +648,7 @@ export interface MockScore { score: number; total: number; sections: Record<stri
 export interface StaffOption { user_id: number; full_name: string; email: string; role: string }
 export interface WatcherItem { user_id: number; notify: boolean }
 export interface WatchersData { watchers: WatcherItem[]; staff: StaffOption[] }
+
+export interface ChatPerson { user_id: number; full_name: string; role: string }
+export interface ChatMessage { id: number; conversation_id: number; sender_id: number | null; body: string; created_at: string; mine: boolean }
+export interface ChatConversation { id: number; other: ChatPerson; last_message: string | null; last_message_at: string | null; unread: number; can_reply: boolean; reply_blocked_reason: string | null }

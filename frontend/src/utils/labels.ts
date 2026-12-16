@@ -18,6 +18,14 @@ export const APPLICATION_STATUS_LABELS: Record<ApplicationStatus, string> = {
   rejected: "Rejected",
   withdrawn: "Withdrawn",
 };
+/** Status filters for application lists: every status plus the groups the dashboard tiles count. */
+export const PENDING_STATUSES = "submitted,under_review,info_requested";
+export const GOOD_NEWS_STATUSES = "shortlisted,selected";
+export const APPLICATION_STATUS_FILTERS: { value: string; label: string }[] = [
+  { value: PENDING_STATUSES, label: "Awaiting review (all pending)" },
+  { value: GOOD_NEWS_STATUSES, label: "Shortlisted or selected" },
+  ...(Object.keys(APPLICATION_STATUS_LABELS) as ApplicationStatus[]).map((v) => ({ value: v, label: APPLICATION_STATUS_LABELS[v] })),
+];
 export const SKILL_KIND_LABELS: Record<SkillKind, string> = {
   technical: "Technical skills",
   soft: "Soft skills",

@@ -31,18 +31,29 @@ def apply(data: ApplyRequest, background: BackgroundTasks, request: Request, use
     return svc.build_detail(db, app, user)
 
 
+def _parse_statuses(raw: str | None) -> list[ApplicationStatus] | None:
+    """`status` takes one status or a comma-separated list (dashboard tiles count groups such as "awaiting review")."""
+    if not raw:
+        return None
+    try:
+        return [ApplicationStatus(p.strip()) for p in raw.split(",") if p.strip()] or None
+    except ValueError:
+        raise AppError(422, "invalid_status", "Unknown application status.") from None
+
+
 @router.get("")
 def list_applications(
-    user: CurrentUser, db: DbSession, opening_id: int | None = None, status: ApplicationStatus | None = None,
+    user: CurrentUser, db: DbSession, opening_id: int | None = None, status: str | None = Query(default=None, max_length=200),
     search: str | None = Query(default=None, max_length=100),
     page: int = Query(default=1, ge=1), page_size: int = Query(default=20, ge=1, le=100),
 ):
+    statuses = _parse_statuses(status)
     if user.role == Role.APPLICANT:
         cp = db.query(CandidateProfile).filter(CandidateProfile.user_id == user.id).first()
-        items, total = svc.list_applications(db, candidate_id=cp.id if cp else -1, status=status, search=search, page=page, page_size=page_size)
+        items, total = svc.list_applications(db, candidate_id=cp.id if cp else -1, status=statuses, search=search, page=page, page_size=page_size)
     else:
         access.require_perm(db, user, "review_applications")
-        items, total = svc.list_applications(db, opening_ids=access.staff_scope(db, user), opening_id=opening_id, status=status, search=search, page=page, page_size=page_size, include_referrer=True)
+        items, total = svc.list_applications(db, opening_ids=access.staff_scope(db, user), opening_id=opening_id, status=statuses, search=search, page=page, page_size=page_size, include_referrer=True)
     return make_page([ApplicationListItem(**i) for i in items], total, page, page_size)
 
 

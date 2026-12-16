@@ -51,7 +51,7 @@ from app.models import (
 from app.models.base import utcnow
 from app.schemas.evaluation import (
     CommentOut, EvaluationDetail, EvaluationListItem, ItemGroup, ItemOut, MyResult, MySection, OverrideOut,
-    RecordingRef, SectionScore, SpeechView, WritingView,
+    QueueSummary, RecordingRef, ReviewerOption, SectionScore, SpeechView, WritingView,
 )
 from app.services import access, application_service, audit_service, email_service, notification_service, speech_scoring, storage_service
 from app.speech import SpeechProviderError, get_speech_provider, speech_status
@@ -345,7 +345,7 @@ def ensure_for_schedule(db: Session, user: User, schedule_id: int) -> Evaluation
     return ev
 
 
-def list_evaluations(db: Session, user: User, *, status: str | None, released: bool | None, needs_review: bool | None, search: str | None, page: int, page_size: int):
+def list_evaluations(db: Session, user: User, *, status: str | None, released: bool | None, needs_review: bool | None, search: str | None, page: int, page_size: int, reviewer: str | None = None):
     if user.role not in (Role.ADMIN, Role.EMPLOYEE):
         raise AppError(404, "not_found", "Not found.")
     access.require_perm(db, user, "review_results")
@@ -363,11 +363,17 @@ def list_evaluations(db: Session, user: User, *, status: str | None, released: b
         q = q.where(EvaluationResult.released_at.is_not(None) if released else EvaluationResult.released_at.is_(None))
     if needs_review:
         q = q.where(select(EvaluationItem.id).where(EvaluationItem.evaluation_id == EvaluationResult.id, EvaluationItem.final_marks.is_(None)).exists())
+    if reviewer == "me":
+        q = q.where(EvaluationResult.reviewer_id == user.id)
+    elif reviewer == "none":
+        q = q.where(EvaluationResult.reviewer_id.is_(None))
     if search:
         like = f"%{search.strip()}%"
         q = q.where(User.full_name.ilike(like) | JobOpening.title.ilike(like))
     total = db.scalar(select(func.count()).select_from(q.subquery())) or 0
-    rows = db.execute(q.order_by(EvaluationResult.created_at.desc()).offset((page - 1) * page_size).limit(page_size)).all()
+    # the queue is worked oldest first; the rest of the app keeps newest first
+    order = EvaluationResult.created_at.asc() if reviewer in ("me", "none") else EvaluationResult.created_at.desc()
+    rows = db.execute(q.order_by(order).offset((page - 1) * page_size).limit(page_size)).all()
     return [_list_item(db, *r) for r in rows], total
 
 
@@ -377,6 +383,7 @@ def _list_item(db: Session, ev: EvaluationResult, app: JobApplication, opening: 
         id=ev.id, application_id=app.id, schedule_id=ev.schedule_id, candidate_name=cand.full_name, opening_title=opening.title, test_date=att.submitted_at if att else None,
         status=ev.status, total_marks=ev.total_marks, total_obtained=ev.total_obtained, percentage=ev.percentage, unresolved=_unresolved(_items(db, ev)),
         released=ev.released_at is not None, application_status=app.status.value,
+        reviewer_id=ev.reviewer_id, reviewer_name=(db.get(User, ev.reviewer_id).full_name if ev.reviewer_id else None), assigned_at=ev.assigned_at,
     )
 
 
@@ -631,3 +638,63 @@ def my_result(db: Session, user: User, evaluation_id: int) -> MyResult:
         if r.id == evaluation_id:
             return r
     raise AppError(404, "not_found", "Result not found.")  # unreleased results do not exist as far as the applicant can tell
+
+
+# ---- review queue ---------------------------------------------------------------------------------------
+
+
+def _eligible(db: Session, ev: EvaluationResult, candidate: User) -> bool:
+    """May `candidate` review this result? Active, holds review_results, and (employees) is assigned to the opening."""
+    if candidate.status != AccountStatus.ACTIVE or candidate.role not in (Role.ADMIN, Role.EMPLOYEE):
+        return False
+    if not access.has_permission(db, candidate, "review_results"):
+        return False
+    app = application_service.get_application(db, ev.application_id)
+    return access.can_access_opening(db, candidate, app.opening_id)
+
+
+def reviewer_options(db: Session, user: User, ev: EvaluationResult) -> list[ReviewerOption]:
+    _require_staff(db, user, ev)
+    people = db.scalars(select(User).where(User.status == AccountStatus.ACTIVE, User.role.in_([Role.ADMIN, Role.EMPLOYEE])).order_by(User.full_name, User.id)).all()
+    return [ReviewerOption(user_id=u.id, full_name=u.full_name, role=u.role.value) for u in people if _eligible(db, ev, u)]
+
+
+def assign(db: Session, user: User, ev: EvaluationResult, target_id: int | None, request: Request) -> EvaluationResult:
+    """Admins assign anyone eligible (or clear it). Employees may take an unassigned result, or give back their own."""
+    _require_staff(db, user, ev)
+    _need_draft(ev)
+    if user.role != Role.ADMIN:
+        if target_id is None and ev.reviewer_id != user.id:
+            raise AppError(403, "forbidden", "Only the assigned reviewer or an admin can release this review.")
+        if target_id is not None and target_id != user.id:
+            raise AppError(403, "forbidden", "Only admins can assign a result to someone else.")
+        if target_id == user.id and ev.reviewer_id not in (None, user.id):
+            raise AppError(409, "already_assigned", "Someone else is already reviewing this result.")
+    target = None
+    if target_id is not None:
+        target = db.get(User, target_id)
+        if target is None or not _eligible(db, ev, target):
+            raise AppError(422, "invalid_reviewer", "That person cannot review this result (they need the review results permission and access to the opening).")
+    if ev.reviewer_id == target_id:
+        return ev
+    ev.reviewer_id, ev.assigned_at = target_id, (utcnow() if target_id else None)
+    audit_service.log_action(db, "evaluation.reviewer_assigned", actor=user, entity_type="evaluation_result", entity_id=ev.id, request=request, details={"reviewer_id": target_id})
+    if target is not None and target.id != user.id:
+        app = application_service.get_application(db, ev.application_id)
+        applicant = application_service.applicant_user(db, app)
+        notification_service.notify(db, target.id, "review_assigned", "A result was assigned to you", f"{user.full_name} asked you to review {applicant.full_name}'s assessment.", f"/evaluation/{ev.id}")
+    db.commit()
+    return ev
+
+
+def queue_summary(db: Session, user: User) -> QueueSummary:
+    if user.role not in (Role.ADMIN, Role.EMPLOYEE):
+        raise AppError(404, "not_found", "Not found.")
+    access.require_perm(db, user, "review_results")
+    q = select(EvaluationResult.status, EvaluationResult.reviewer_id).join(JobApplication, JobApplication.id == EvaluationResult.application_id)
+    scope = access.staff_scope(db, user)
+    if scope is not None:
+        q = q.where(JobApplication.opening_id.in_(scope))
+    rows = db.execute(q).all()
+    draft = [r for r in rows if r[0] == EvaluationStatus.DRAFT]
+    return QueueSummary(unassigned=sum(1 for r in draft if r[1] is None), mine=sum(1 for r in draft if r[1] == user.id), in_review=len(draft), approved=len(rows) - len(draft))

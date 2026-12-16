@@ -38,6 +38,8 @@ const MyTestsPage = lazy(() => import("@/pages/tests/MyTestsPage"));
 const MyTestDetailPage = lazy(() => import("@/pages/tests/MyTestDetailPage"));
 const TokenRedirectPage = lazy(() => import("@/pages/tests/TokenRedirectPage"));
 const TestRunnerPage = lazy(() => import("@/pages/tests/TestRunnerPage"));
+const EvaluationQueuePage = lazy(() => import("@/pages/evaluation/EvaluationQueuePage"));
+const EvaluationWorkspacePage = lazy(() => import("@/pages/evaluation/EvaluationWorkspacePage"));
 const ResultsPage = lazy(() => import("@/pages/results/ResultsPage"));
 const ResultDetailPage = lazy(() => import("@/pages/results/ResultDetailPage"));
 const InterviewsPage = lazy(() => import("@/pages/interviews/InterviewsPage"));
@@ -119,6 +121,8 @@ export default function App() {
                 <Route path="/analytics/compare" element={<ComparePage />} />
               </Route>
               <Route element={<ProtectedRoute permission="review_results" />}>
+                <Route path="/evaluation" element={<EvaluationQueuePage />} />
+                <Route path="/evaluation/:id" element={<EvaluationWorkspacePage />} />
                 <Route path="/results" element={<ResultsPage />} />
                 <Route path="/results/:id" element={<ResultDetailPage />} />
               </Route>
