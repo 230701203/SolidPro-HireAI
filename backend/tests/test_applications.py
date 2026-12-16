@@ -473,3 +473,14 @@ def test_user_list_accepts_a_group_of_statuses():
     assert both.status_code == 200 and both.json()["total"] >= 1
     assert admin.get("/api/users", params={"status": "suspended,deactivated"}).json()["total"] == 0
     assert admin.get("/api/users", params={"status": "bogus"}).status_code == 422
+
+def test_family_details_are_saved_validated_and_optional():
+    c = applicant_client("fam@gmail.com", complete=False, resume=False)
+    body = {**PROFILE, "father_name": "  Rajan   Kumar ", "father_occupation": "Civil engineer (retired)", "mother_name": "Meena K.", "mother_occupation": "Teacher", "family_income": 450000}
+    p = c.put("/api/applicants/profile", json=body).json()
+    assert (p["father_name"], p["father_occupation"], p["mother_name"], p["family_income"]) == ("Rajan Kumar", "Civil engineer (retired)", "Meena K.", 450000)
+    assert c.get("/api/applicants/profile").json()["mother_occupation"] == "Teacher"
+    assert c.put("/api/applicants/profile", json={**PROFILE, "family_income": -5}).status_code == 422
+    assert c.put("/api/applicants/profile", json={**PROFILE, "father_name": "R2D2 $$"}).status_code == 422
+    blank = c.put("/api/applicants/profile", json={**PROFILE, "father_name": "", "family_income": None}).json()  # optional: can be cleared
+    assert blank["father_name"] is None and blank["family_income"] is None and blank["completion"] == 91

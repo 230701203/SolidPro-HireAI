@@ -71,6 +71,8 @@ def build_profile(db: Session, cp: CandidateProfile) -> ProfileOut:
             "date_of_birth": cp.date_of_birth, "address": cp.address, "city": cp.city, "state": cp.state, "country": cp.country,
             "linkedin_url": cp.linkedin_url, "portfolio_url": cp.portfolio_url, "github_url": cp.github_url,
             "highest_qualification": cp.highest_qualification, "total_experience_years": cp.total_experience_years,
+            "father_name": cp.father_name, "father_occupation": cp.father_occupation, "mother_name": cp.mother_name,
+            "mother_occupation": cp.mother_occupation, "family_income": cp.family_income,
             "education": [{c: getattr(e, c) for c in ("id", "degree", "institution", "department", "graduation_year", "grade")} for e in edu],
             "experience": [{c: getattr(e, c) for c in ("id", "kind", "organization", "title", "start_date", "end_date", "description")} for e in exp],
             "skills": [{"id": s.id, "name": s.name, "kind": s.kind} for s in skills],
@@ -85,7 +87,8 @@ def build_profile(db: Session, cp: CandidateProfile) -> ProfileOut:
 
 
 def update_profile(db: Session, cp: CandidateProfile, data: ProfileIn) -> None:
-    for field in ("date_of_birth", "address", "city", "state", "country", "linkedin_url", "portfolio_url", "github_url", "highest_qualification", "total_experience_years"):
+    for field in ("date_of_birth", "address", "city", "state", "country", "linkedin_url", "portfolio_url", "github_url", "highest_qualification", "total_experience_years",
+                  "father_name", "father_occupation", "mother_name", "mother_occupation", "family_income"):
         value = getattr(data, field)
         if isinstance(value, str):
             value = value.strip() or None

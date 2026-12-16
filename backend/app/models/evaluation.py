@@ -87,6 +87,8 @@ class EvaluationResult(TimestampMixin, Base):
     released_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     released_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     applicant_feedback: Mapped[str | None] = mapped_column(Text)  # the only free text an applicant ever sees
+    reviewer_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)  # who is reviewing this result
+    assigned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class EvaluationItem(Base):

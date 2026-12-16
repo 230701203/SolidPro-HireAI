@@ -30,11 +30,14 @@ const schoolEntry = (what: string) => z.object({
 });
 const SCHOOL_DEGREES = ["10th", "12th", "diploma"];
 const isSchoolLevel = (degree: string) => SCHOOL_DEGREES.includes(degree.trim().toLowerCase());
+const parentName = z.string().trim().max(100).refine((v) => v === "" || /^[\p{L}][\p{L} .'-]+$/u.test(v), "Use letters, spaces and . ' - only");
 const schema = z.object({
   tenth: schoolEntry("10th"), twelfth: schoolEntry("12th or diploma"), twelfth_kind: z.enum(["12th", "Diploma"]),
   date_of_birth: z.string().min(1, "Enter your date of birth").refine((v) => v === "" || (v >= "1930-01-01" && v <= sixteenYearsAgo()), "Enter a valid date of birth (you must be at least 16)"),
   address: z.string().trim().min(5, "Enter your address").max(500), city: place("city"), state: place("state"), country: place("country"),
   linkedin_url: hostUrl("linkedin.com", "LinkedIn"), portfolio_url: url, github_url: hostUrl("github.com", "GitHub"), highest_qualification: z.string().trim().min(1, "Choose or enter your highest qualification").max(150),
+  father_name: parentName, father_occupation: z.string().trim().max(100), mother_name: parentName, mother_occupation: z.string().trim().max(100),
+  family_income: z.string().trim().refine((v) => v === "" || (/^\d{1,11}$/.test(v) && Number(v) <= 10_000_000_000), "Enter the yearly income as a whole number, e.g. 450000"),
   total_experience_years: z.string().trim().min(1, "Enter your total experience (0 if you are a fresher)").refine((v) => v === "" || (!isNaN(Number(v)) && Number(v) >= 0 && Number(v) <= 60), "Enter a number between 0 and 60"),
   education: z.array(z.object({
     degree: z.string().trim().min(2, "Enter the degree"), institution: z.string().trim().min(2, "Enter the institution"),
@@ -61,6 +64,8 @@ function toForm(p: Profile): Form {
     date_of_birth: p.date_of_birth ?? "", address: p.address ?? "", city: p.city ?? "", state: p.state ?? "", country: p.country ?? "",
     linkedin_url: p.linkedin_url ?? "", portfolio_url: p.portfolio_url ?? "", github_url: p.github_url ?? "", highest_qualification: p.highest_qualification ?? "",
     total_experience_years: p.total_experience_years != null ? String(p.total_experience_years) : "",
+    father_name: p.father_name ?? "", father_occupation: p.father_occupation ?? "", mother_name: p.mother_name ?? "", mother_occupation: p.mother_occupation ?? "",
+    family_income: p.family_income != null ? String(p.family_income) : "",
     education: p.education.filter((e) => !isSchoolLevel(e.degree)).map(eduToForm),
     tenth: schoolToForm(p.education.find((e) => e.degree.trim().toLowerCase() === "10th")),
     twelfth: schoolToForm(p.education.find((e) => ["12th", "diploma"].includes(e.degree.trim().toLowerCase()))),
@@ -129,6 +134,8 @@ export default function ProfileEditPage() {
         date_of_birth: n(v.date_of_birth), address: n(v.address), city: n(v.city), state: n(v.state), country: n(v.country),
         linkedin_url: n(v.linkedin_url), portfolio_url: n(v.portfolio_url), github_url: n(v.github_url), highest_qualification: n(v.highest_qualification),
         total_experience_years: v.total_experience_years === "" ? null : Number(v.total_experience_years),
+        father_name: n(v.father_name), father_occupation: n(v.father_occupation), mother_name: n(v.mother_name), mother_occupation: n(v.mother_occupation),
+        family_income: v.family_income === "" ? null : Number(v.family_income),
         education: [
           ...v.education.map((e) => ({ degree: e.degree, institution: e.institution, department: n(e.department), graduation_year: e.graduation_year ? Number(e.graduation_year) : null, grade: n(e.grade) })),
           { degree: v.twelfth_kind, institution: v.twelfth.institution.trim(), department: v.twelfth.board.trim(), graduation_year: Number(v.twelfth.graduation_year), grade: v.twelfth.grade.trim() },
@@ -178,6 +185,17 @@ export default function ProfileEditPage() {
               <Field label="LinkedIn" htmlFor="linkedin_url" error={errors.linkedin_url?.message}><TextInput id="linkedin_url" placeholder="https://www.linkedin.com/in/your-name" invalid={!!errors.linkedin_url} {...register("linkedin_url")} /></Field>
               <Field label="Portfolio" htmlFor="portfolio_url" error={errors.portfolio_url?.message}><TextInput id="portfolio_url" placeholder="https://" {...register("portfolio_url")} /></Field>
               <Field label="GitHub" htmlFor="github_url" error={errors.github_url?.message}><TextInput id="github_url" placeholder="https://github.com/your-name" invalid={!!errors.github_url} {...register("github_url")} /></Field>
+            </div>
+          </Card>
+          <Card className="space-y-4 p-5">
+            <h2 className="font-semibold text-slate-900">Family details</h2>
+            <p className="text-xs text-slate-500">Optional. Shared only with the recruitment team.</p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Father's name" htmlFor="father_name" error={errors.father_name?.message}><TextInput id="father_name" maxLength={100} invalid={!!errors.father_name} {...register("father_name")} /></Field>
+              <Field label="Father's occupation" htmlFor="father_occupation" error={errors.father_occupation?.message}><TextInput id="father_occupation" maxLength={100} {...register("father_occupation")} /></Field>
+              <Field label="Mother's name" htmlFor="mother_name" error={errors.mother_name?.message}><TextInput id="mother_name" maxLength={100} invalid={!!errors.mother_name} {...register("mother_name")} /></Field>
+              <Field label="Mother's occupation" htmlFor="mother_occupation" error={errors.mother_occupation?.message}><TextInput id="mother_occupation" maxLength={100} {...register("mother_occupation")} /></Field>
+              <Field label="Annual family income (₹)" htmlFor="family_income" error={errors.family_income?.message}><TextInput id="family_income" inputMode="numeric" maxLength={11} placeholder="e.g. 450000" invalid={!!errors.family_income} {...register("family_income")} /></Field>
             </div>
           </Card>
 

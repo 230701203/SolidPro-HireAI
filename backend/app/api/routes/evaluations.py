@@ -5,7 +5,7 @@ from fastapi import APIRouter, BackgroundTasks, Query, Request
 from app.api.dependencies.auth import CurrentUser, DbSession
 from app.schemas.common import Page, make_page
 from app.schemas.evaluation import (
-    CommentIn, ConfirmIn, DecisionIn, EvaluationDetail, EvaluationListItem, MyResult, OverrideIn, ReasonIn, ReleaseIn,
+    AssignIn, CommentIn, ConfirmIn, DecisionIn, EvaluationDetail, EvaluationListItem, MyResult, OverrideIn, QueueSummary, ReasonIn, ReleaseIn, ReviewerOption,
 )
 from app.schemas.recruitment import ApplicationDetail
 from app.services import application_service as app_svc
@@ -16,9 +16,15 @@ router = APIRouter(tags=["Evaluation"])
 
 @router.get("/evaluations", response_model=Page[EvaluationListItem])
 def list_evaluations(user: CurrentUser, db: DbSession, status: str | None = None, released: bool | None = None, needs_review: bool | None = None, search: str | None = None,
+                     reviewer: str | None = Query(default=None, pattern="^(me|none)$"),
                      page: int = Query(1, ge=1), page_size: int = Query(15, ge=1, le=100)):
-    items, total = svc.list_evaluations(db, user, status=status, released=released, needs_review=needs_review, search=search, page=page, page_size=page_size)
+    items, total = svc.list_evaluations(db, user, status=status, released=released, needs_review=needs_review, search=search, page=page, page_size=page_size, reviewer=reviewer)
     return make_page(items, total, page, page_size)
+
+
+@router.get("/evaluations/queue-summary", response_model=QueueSummary)
+def queue_summary(user: CurrentUser, db: DbSession):
+    return svc.queue_summary(db, user)
 
 
 @router.post("/schedules/{schedule_id}/evaluation", response_model=EvaluationDetail)
@@ -89,3 +95,14 @@ def my_results(user: CurrentUser, db: DbSession):
 @router.get("/my-results/{evaluation_id}", response_model=MyResult)
 def my_result(evaluation_id: int, user: CurrentUser, db: DbSession):
     return svc.my_result(db, user, evaluation_id)
+
+
+@router.get("/evaluations/{evaluation_id}/reviewers", response_model=list[ReviewerOption])
+def reviewers(evaluation_id: int, user: CurrentUser, db: DbSession):
+    return svc.reviewer_options(db, user, svc.staff_get(db, user, evaluation_id))
+
+
+@router.post("/evaluations/{evaluation_id}/assign", response_model=EvaluationDetail)
+def assign(evaluation_id: int, data: AssignIn, request: Request, user: CurrentUser, db: DbSession):
+    ev = svc.assign(db, user, svc.staff_get(db, user, evaluation_id), data.user_id, request)
+    return svc.detail(db, user, ev)

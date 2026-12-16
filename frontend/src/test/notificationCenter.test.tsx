@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AUTO_MINIMIZE_MS, LIVE_NOTIFICATION_EVENT, NotificationBell, NotificationPopups } from "@/components/NotificationCenter";
+import { AUTO_MINIMIZE_MS, LIVE_NOTIFICATION_EVENT, NotificationBell, OPEN_NOTIFICATIONS_EVENT, NotificationPopups } from "@/components/NotificationCenter";
 import { api } from "@/services/api";
 
 const mk = (id: number, o = {}) => ({ id, type: "t", title: `Title ${id}`, message: "msg", link: "/x", is_read: false, created_at: new Date().toISOString(), ...o });
@@ -31,6 +31,12 @@ describe("notification centre", () => {
     expect(await screen.findByText("Title 1")).toBeInTheDocument();
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("opens the panel when asked from elsewhere (the dashboard's unread link)", async () => {
+    setup();
+    act(() => { window.dispatchEvent(new Event(OPEN_NOTIFICATIONS_EVENT)); });
+    expect(await screen.findByRole("dialog", { name: "Notifications" })).toBeInTheDocument();
   });
 
   it("pops up a card when a live notification arrives, and dismisses it", async () => {

@@ -12,6 +12,7 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import { ChatButton } from "@/components/ChatCenter";
 import { NotificationBell, NotificationPopups } from "@/components/NotificationCenter";
 import { api } from "@/services/api";
 import ThemeToggle from "@/components/ThemeToggle";
@@ -400,6 +401,7 @@ export default function AppLayout() {
 
           <DateTimeDisplay />
           <ThemeToggle />
+          <ChatButton />
           <NotificationBell />
           <ProfileMenu />
         </header>

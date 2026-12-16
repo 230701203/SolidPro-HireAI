@@ -6,6 +6,7 @@ import { GOOD_NEWS_STATUSES, PENDING_STATUSES } from "@/utils/labels";
 import { useAuth } from "@/contexts/AuthContext";
 import { api, errorMessage } from "@/services/api";
 import { Alert, Badge, Button, Card, EmptyState, ErrorState, PageHeader, Spinner, TableWrap, td, th } from "@/components/ui";
+import { OPEN_NOTIFICATIONS_EVENT } from "@/components/NotificationCenter";
 import DashboardAnalytics from "@/components/DashboardAnalytics";
 import { ApplicationStatusBadge } from "@/components/badges";
 import { formatDateTime, timeAgo } from "@/utils/format";
@@ -216,12 +217,25 @@ export default function DashboardPage() {
           </Card>
           <Card className="p-6">
             <Link to="/jobs" className="inline-flex items-center gap-2 text-sm font-medium text-brand-700 hover:underline"><Briefcase className="size-4" /> Browse open positions</Link>
-            <Link to="/notifications" className="mt-3 flex items-center gap-2 text-sm font-medium text-brand-700 hover:underline">
-              <Bell className="size-4" /> {data.unread_notifications} unread notification{data.unread_notifications === 1 ? "" : "s"}
-            </Link>
+            <UnreadNotificationsLink fallback={data.unread_notifications} />
           </Card>
         </div>
       )}
     </>
+  );
+}
+
+/** Live unread count (same source as the bell). Opens the notification panel instead of a page. */
+function UnreadNotificationsLink({ fallback }: { fallback: number }) {
+  const { data } = useQuery({
+    queryKey: ["notifications", "unread-count"],
+    queryFn: async () => (await api.get<{ count: number }>("/notifications/unread-count")).data.count,
+    refetchInterval: 30_000,
+  });
+  const n = data ?? fallback;
+  return (
+    <button type="button" onClick={() => window.dispatchEvent(new Event(OPEN_NOTIFICATIONS_EVENT))} className="mt-3 flex items-center gap-2 text-sm font-medium text-brand-700 hover:underline">
+      <Bell className="size-4" /> {n} unread notification{n === 1 ? "" : "s"}
+    </button>
   );
 }
