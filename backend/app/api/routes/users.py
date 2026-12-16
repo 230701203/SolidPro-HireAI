@@ -17,7 +17,7 @@ def list_users(
     _: AdminUser,
     db: DbSession,
     role: Role | None = None,
-    status: AccountStatus | None = None,
+    status: str | None = Query(default=None, max_length=200),  # one status or a comma-separated list
     search: str | None = Query(default=None, max_length=100),
     sort: str = Query(default="created_at", pattern="^(created_at|last_login_at|full_name|email)$"),
     direction: str = Query(default="desc", pattern="^(asc|desc)$"),
@@ -28,7 +28,11 @@ def list_users(
     if role:
         stmt = stmt.where(User.role == role)
     if status:
-        stmt = stmt.where(User.status == status)
+        try:
+            wanted = [AccountStatus(p.strip()) for p in status.split(",") if p.strip()]
+        except ValueError:
+            raise AppError(422, "invalid_status", "Unknown account status.") from None
+        stmt = stmt.where(User.status.in_(wanted))
     if search:
         like = f"%{search.strip()}%"
         stmt = stmt.where(or_(User.email.ilike(like), User.full_name.ilike(like), User.mobile.ilike(like)))

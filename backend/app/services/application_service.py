@@ -271,7 +271,7 @@ def build_detail(db: Session, app: JobApplication, viewer: User) -> ApplicationD
 
 
 def list_applications(db: Session, *, opening_ids: list[int] | None = None, candidate_id: int | None = None, opening_id: int | None = None,
-                      status: ApplicationStatus | None = None, search: str | None = None, page: int = 1, page_size: int = 20,
+                      status: ApplicationStatus | list[ApplicationStatus] | None = None, search: str | None = None, page: int = 1, page_size: int = 20,
                       include_referrer: bool = False) -> tuple[list[dict], int]:
     """Shared listing. `opening_ids` restricts staff to their assigned openings (None = unrestricted)."""
     from sqlalchemy import func, or_
@@ -289,7 +289,7 @@ def list_applications(db: Session, *, opening_ids: list[int] | None = None, cand
     if opening_id is not None:
         q = q.where(JobApplication.opening_id == opening_id)
     if status is not None:
-        q = q.where(JobApplication.status == status)
+        q = q.where(JobApplication.status.in_(status if isinstance(status, list) else [status]))
     if search:
         like = f"%{search.strip()}%"
         q = q.where(or_(User.full_name.ilike(like), User.email.ilike(like), JobOpening.title.ilike(like)))
