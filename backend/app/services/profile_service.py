@@ -87,6 +87,10 @@ def build_profile(db: Session, cp: CandidateProfile) -> ProfileOut:
 
 
 def update_profile(db: Session, cp: CandidateProfile, data: ProfileIn) -> None:
+    if data.mobile:
+        owner = db.get(User, cp.user_id)
+        if owner is not None:
+            owner.mobile = data.mobile
     for field in ("date_of_birth", "address", "city", "state", "country", "linkedin_url", "portfolio_url", "github_url", "highest_qualification", "total_experience_years",
                   "father_name", "father_occupation", "mother_name", "mother_occupation", "family_income"):
         value = getattr(data, field)

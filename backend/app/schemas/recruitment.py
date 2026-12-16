@@ -308,6 +308,7 @@ class SkillOut(SkillIn):
 
 
 class ProfileIn(BaseModel):
+    mobile: str | None = None  # asked for after sign-up; blank leaves the saved number unchanged
     date_of_birth: date | None = None
     address: str | None = Field(default=None, max_length=500)
     city: str | None = Field(default=None, max_length=100)
@@ -326,6 +327,13 @@ class ProfileIn(BaseModel):
     education: list[EducationIn] = Field(default=[], max_length=20)
     experience: list[ExperienceIn] = Field(default=[], max_length=40)
     skills: list[SkillIn] = Field(default=[], max_length=120)
+
+    @field_validator("mobile")
+    @classmethod
+    def _mobile_ok(cls, v: str | None) -> str | None:
+        from app.schemas.auth import _clean_mobile
+
+        return _clean_mobile(v)
 
     @field_validator("linkedin_url", "portfolio_url", "github_url")
     @classmethod

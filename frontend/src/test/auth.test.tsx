@@ -84,6 +84,28 @@ describe("route guards", () => {
   });
 });
 
+describe("first sign-in after the short sign-up", () => {
+  const signIn = async (user: User, missing: string[]) => {
+    vi.spyOn(api, "get").mockImplementation(async (url: string) => {
+      if (url === "/applicants/profile") return { data: { missing } } as never;
+      throw { isAxiosError: true, response: { status: 401, data: {} } };
+    });
+    vi.spyOn(api, "post").mockResolvedValue({ data: user } as never);
+    mount(<Routes><Route path="/login" element={<LoginPage />} /><Route path="/dashboard" element={<div>dashboard</div>} /><Route path="/applicant/profile" element={<div>finish details</div>} /></Routes>, "/login");
+    await userEvent.type(await screen.findByLabelText("Email address"), "jane@gmail.com");
+    await userEvent.type(screen.getByLabelText("Password"), "Str0ngPassw0rd!");
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  };
+  it("takes an applicant without a mobile number or schooling to their profile to finish the details", async () => {
+    await signIn({ ...baseUser, role: "applicant" }, ["Mobile number", "10th details"]);
+    expect(await screen.findByText("finish details")).toBeInTheDocument();
+  });
+  it("goes straight to the dashboard once those details exist", async () => {
+    await signIn({ ...baseUser, role: "applicant" }, ["Uploaded resume"]);
+    expect(await screen.findByText("dashboard")).toBeInTheDocument();
+  });
+});
+
 describe("login form", () => {
   it("validates before calling the API", async () => {
     unauthenticated();
@@ -229,85 +251,22 @@ describe("registration form", () => {
     expect(within(screen.getByTestId("password-checklist")).getByRole("alert")).toHaveTextContent(/Do not include your email name/);
   });
 
-  it("refuses a 9-digit Indian mobile number with a live message and ignores non-digits", async () => {
-    unauthenticated();
-    mount(<RegisterPage />);
-    const box = await screen.findByLabelText("Mobile number");
-    await userEvent.type(box, "98765-4321ab");
-    expect(box).toHaveValue("987654321");
-    expect(await screen.findByText(/exactly 10 digits \(you entered 9\)/)).toBeInTheDocument();
-    await userEvent.type(box, "0");
-    await waitFor(() => expect(screen.queryByText(/exactly 10 digits/)).not.toBeInTheDocument());
-  });
-
   it("submits valid data and shows the check-your-email screen", async () => {
     unauthenticated();
     const post = vi.spyOn(api, "post").mockResolvedValue({ data: { message: "Check your inbox for a verification link to activate your account." } });
     mount(<RegisterPage />);
     await userEvent.type(await screen.findByLabelText("Full name"), "Jane Doe");
     await userEvent.type(screen.getByLabelText("Email address"), "jane@gmail.com");
-    await userEvent.type(screen.getByLabelText("Mobile number"), "9876543210");
     await userEvent.type(screen.getByLabelText("Password"), "Str0ngPassw0rd!");
     await userEvent.type(screen.getByLabelText("Confirm password"), "Str0ngPassw0rd!");
     await userEvent.click(screen.getByRole("checkbox"));
     await userEvent.click(screen.getByRole("button", { name: "Create account" }));
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
-    expect(post.mock.calls[0][1]).toMatchObject({ email: "jane@gmail.com", accept_terms: true, mobile: "+91 9876543210" });
+    expect(post.mock.calls[0][1]).toMatchObject({ full_name: "Jane Doe", email: "jane@gmail.com", accept_terms: true });
+    expect(post.mock.calls[0][1]).not.toHaveProperty("mobile");
+    expect(post.mock.calls[0][1]).not.toHaveProperty("education");
+    expect(screen.queryByLabelText("Mobile number")).toBeNull();
+    expect(screen.queryByText("Education details")).toBeNull();
     expect(await screen.findByText(/verification link/)).toBeInTheDocument();
-  });
-});
-
-describe("registration: education details", () => {
-  async function fillAccount() {
-    await userEvent.type(await screen.findByLabelText("Full name"), "Jane Doe");
-    await userEvent.type(screen.getByLabelText("Email address"), "jane@gmail.com");
-    await userEvent.type(screen.getByLabelText("Mobile number"), "9876543210");
-    await userEvent.type(screen.getByLabelText("Password"), "Str0ngPassw0rd!");
-    await userEvent.type(screen.getByLabelText("Confirm password"), "Str0ngPassw0rd!");
-    await userEvent.click(screen.getByRole("checkbox", { name: /I consent/ }));
-  }
-  const type = (id: string, v: string) => userEvent.type(document.getElementById(id)!, v);
-  async function fillEducation(kind: "12th" | "Diploma" = "12th") {
-    if (kind === "Diploma") await userEvent.click(screen.getByLabelText("Diploma"));
-    await type("degree_name", "B.E."); await type("degree_institution", "REC"); await type("degree_board", "CSE"); await type("degree_year", "2026"); await type("degree_grade", "8.6 CGPA");
-    await type("tenth_institution", "St Mary"); await type("tenth_board", "State Board"); await type("tenth_year", "2020"); await type("tenth_grade", "92%");
-    await type("twelfth_institution", "St Mary"); await type("twelfth_board", kind === "Diploma" ? "Mechanical" : "State Board"); await type("twelfth_year", "2022"); await type("twelfth_grade", "89%");
-  }
-
-  it("sends degree, 10th and 12th/diploma with the account", async () => {
-    unauthenticated();
-    const post = vi.spyOn(api, "post").mockResolvedValue({ data: { message: "Check your inbox for a verification link." } });
-    mount(<RegisterPage />);
-    await fillAccount();
-    await fillEducation("Diploma");
-    await userEvent.click(screen.getByRole("button", { name: "Create account" }));
-    await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
-    const edu = (post.mock.calls[0][1] as { education: Record<string, unknown> }).education;
-    expect(edu).toMatchObject({
-      twelfth_kind: "Diploma",
-      degree: { degree: "B.E.", institution: "REC", department: "CSE", graduation_year: 2026, grade: "8.6 CGPA" },
-      tenth: { degree: "10th", department: "State Board", graduation_year: 2020, grade: "92%" },
-      twelfth: { degree: "Diploma", department: "Mechanical", graduation_year: 2022, grade: "89%" },
-    });
-  });
-
-  it("does not let a half-filled education section through", async () => {
-    unauthenticated();
-    const post = vi.spyOn(api, "post");
-    mount(<RegisterPage />);
-    await fillAccount();
-    await type("degree_name", "B.E.");
-    await userEvent.click(screen.getByRole("button", { name: "Create account" }));
-    expect((await screen.findAllByText("Required")).length).toBeGreaterThan(5);
-    expect(post).not.toHaveBeenCalled();
-  });
-
-  it("marks every empty box when the server says a candidate must give education", async () => {
-    unauthenticated();
-    vi.spyOn(api, "post").mockRejectedValue({ isAxiosError: true, response: { status: 422, data: { error: { code: "validation_error", message: "Please correct the highlighted fields.", fields: { education: "Degree, 10th and 12th (or diploma) details are required" } } } } });
-    mount(<RegisterPage />);
-    await fillAccount();
-    await userEvent.click(screen.getByRole("button", { name: "Create account" }));
-    await waitFor(() => expect(screen.getAllByText("Required").length).toBe(13));
   });
 });

@@ -1,3 +1,6 @@
+import { useLocation } from "react-router-dom";
+import MobileInput from "@/components/MobileInput";
+import { mobileProblem } from "@/utils/mobile";
 import { useRef, useState } from "react";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -32,6 +35,7 @@ const SCHOOL_DEGREES = ["10th", "12th", "diploma"];
 const isSchoolLevel = (degree: string) => SCHOOL_DEGREES.includes(degree.trim().toLowerCase());
 const parentName = z.string().trim().max(100).refine((v) => v === "" || /^[\p{L}][\p{L} .'-]+$/u.test(v), "Use letters, spaces and . ' - only");
 const schema = z.object({
+  mobile: z.string().superRefine((v, ctx) => { const m = v.trim() ? mobileProblem(v) : "Enter your mobile number"; if (m) ctx.addIssue({ code: "custom", message: m }); }),
   tenth: schoolEntry("10th"), twelfth: schoolEntry("12th or diploma"), twelfth_kind: z.enum(["12th", "Diploma"]),
   date_of_birth: z.string().min(1, "Enter your date of birth").refine((v) => v === "" || (v >= "1930-01-01" && v <= sixteenYearsAgo()), "Enter a valid date of birth (you must be at least 16)"),
   address: z.string().trim().min(5, "Enter your address").max(500), city: place("city"), state: place("state"), country: place("country"),
@@ -61,7 +65,7 @@ const schoolToForm = (e?: Edu) => ({ institution: e?.institution ?? "", board: e
 function toForm(p: Profile): Form {
   const by = (k: SkillKind) => p.skills.filter((s) => s.kind === k).map((s) => s.name);
   return {
-    date_of_birth: p.date_of_birth ?? "", address: p.address ?? "", city: p.city ?? "", state: p.state ?? "", country: p.country ?? "",
+    mobile: p.mobile ?? "", date_of_birth: p.date_of_birth ?? "", address: p.address ?? "", city: p.city ?? "", state: p.state ?? "", country: p.country ?? "",
     linkedin_url: p.linkedin_url ?? "", portfolio_url: p.portfolio_url ?? "", github_url: p.github_url ?? "", highest_qualification: p.highest_qualification ?? "",
     total_experience_years: p.total_experience_years != null ? String(p.total_experience_years) : "",
     father_name: p.father_name ?? "", father_occupation: p.father_occupation ?? "", mother_name: p.mother_name ?? "", mother_occupation: p.mother_occupation ?? "",
@@ -110,6 +114,7 @@ function ResumeUpload({ resumes }: { resumes: Resume[] }) {
 }
 
 export default function ProfileEditPage() {
+  const welcome = (useLocation().state as { welcome?: boolean } | null)?.welcome === true;
   const qc = useQueryClient();
   const toast = useToast();
   const [serverError, setServerError] = useState<string | null>(null);
@@ -131,7 +136,7 @@ export default function ProfileEditPage() {
     const skills = KINDS.flatMap((k) => v[`skills_${k}` as const].map((name) => ({ name, kind: k })));
     try {
       await api.put("/applicants/profile", {
-        date_of_birth: n(v.date_of_birth), address: n(v.address), city: n(v.city), state: n(v.state), country: n(v.country),
+        mobile: n(v.mobile), date_of_birth: n(v.date_of_birth), address: n(v.address), city: n(v.city), state: n(v.state), country: n(v.country),
         linkedin_url: n(v.linkedin_url), portfolio_url: n(v.portfolio_url), github_url: n(v.github_url), highest_qualification: n(v.highest_qualification),
         total_experience_years: v.total_experience_years === "" ? null : Number(v.total_experience_years),
         father_name: n(v.father_name), father_occupation: n(v.father_occupation), mother_name: n(v.mother_name), mother_occupation: n(v.mother_occupation),
@@ -160,6 +165,7 @@ export default function ProfileEditPage() {
     <>
       {guard}
       <PageHeader title="My profile" description="Keep this up to date. Recruiters see it when you apply." />
+      {welcome && <div className="mb-4"><Alert kind="info"><strong>Welcome!</strong> Your email is verified. Please add your mobile number and education details (degree, 10th and 12th or diploma) to finish setting up. You will need them to apply.</Alert></div>}
       <Card className="mb-6 p-5">
         <div className="flex items-center justify-between text-sm"><span className="font-medium text-slate-900">Profile completion</span><span className="tabular-nums">{p.completion}%</span></div>
         <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={p.completion} aria-valuemin={0} aria-valuemax={100} aria-label="Profile completion"><div className="h-full bg-brand-600" style={{ width: `${p.completion}%` }} /></div>
@@ -171,8 +177,9 @@ export default function ProfileEditPage() {
           {serverError && <Alert kind="error">{serverError}</Alert>}
           <Card className="space-y-4 p-5">
             <h2 className="font-semibold text-slate-900">Personal details</h2>
-            <p className="text-xs text-slate-500">Name, email and mobile are managed under Account &amp; password.</p>
+            <p className="text-xs text-slate-500">Your name and email are managed under Account &amp; password.</p>
             <div className="grid gap-4 sm:grid-cols-2">
+              <Field required label="Mobile number" htmlFor="mobile" error={errors.mobile?.message}><Controller control={control} name="mobile" render={({ field }) => <MobileInput id="mobile" value={field.value} onChange={field.onChange} invalid={!!errors.mobile} />} /></Field>
               <Field required label="Date of birth" htmlFor="date_of_birth" error={errors.date_of_birth?.message}><TextInput id="date_of_birth" type="date" min="1930-01-01" max={sixteenYearsAgo()} invalid={!!errors.date_of_birth} {...register("date_of_birth")} /></Field>
               <Field required label="Highest qualification" htmlFor="highest_qualification"><Controller control={control} name="highest_qualification" render={({ field }) => <SelectOther id="highest_qualification" value={field.value} onChange={field.onChange} options={QUALIFICATIONS} otherPlaceholder="e.g. B.Arch" />} /></Field>
               <Field required label="City" htmlFor="city" error={errors.city?.message}><TextInput id="city" maxLength={100} invalid={!!errors.city} {...register("city")} /></Field>
