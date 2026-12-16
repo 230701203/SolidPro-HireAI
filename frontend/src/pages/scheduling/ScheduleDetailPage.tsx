@@ -81,7 +81,7 @@ export default function ScheduleDetailPage() {
   const navigate = useNavigate();
   const openEval = useMutation({
     mutationFn: async () => (await api.post<{ id: number }>(`/schedules/${id}/evaluation`)).data,
-    onSuccess: (r) => navigate(`/results/${r.id}`),
+    onSuccess: (r) => navigate(`/evaluation/${r.id}`),
     onError: (e) => toast.error(errorMessage(e)),
   });
   const doCancel = useMutation({
@@ -149,7 +149,7 @@ export default function ScheduleDetailPage() {
           <p className="mt-1 text-sm text-slate-600">{s.attempt.answered} of {s.attempt.total_questions} questions answered · {s.attempt.recordings} spoken answers recorded</p>
           {s.attempt.status === "submitted" && (
             <div className="mt-3">
-              {s.evaluation_id ? <Link to={`/results/${s.evaluation_id}`} className="text-sm font-medium text-brand-700 underline">Open evaluation</Link> : (
+              {s.evaluation_id ? <Link to={`/evaluation/${s.evaluation_id}`} className="text-sm font-medium text-brand-700 underline">Open evaluation</Link> : (
                 <Button variant="secondary" loading={openEval.isPending} onClick={() => openEval.mutate()}>Create and open evaluation</Button>
               )}
             </div>
