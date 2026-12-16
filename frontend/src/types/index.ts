@@ -291,6 +291,11 @@ export interface Profile {
   github_url: string | null;
   highest_qualification: string | null;
   total_experience_years: number | null;
+  father_name: string | null;
+  father_occupation: string | null;
+  mother_name: string | null;
+  mother_occupation: string | null;
+  family_income: number | null;
   education: Education[];
   experience: Experience[];
   skills: Skill[];

@@ -40,6 +40,9 @@ def _summary_html(db: Session, cp: CandidateProfile) -> str:
         _row("Highest qualification", p.highest_qualification),
         _row("Total experience", None if p.total_experience_years is None else f"{p.total_experience_years:g} years"),
         _row("LinkedIn", p.linkedin_url), _row("GitHub", p.github_url), _row("Portfolio", p.portfolio_url),
+        _row("Father", " · ".join(x for x in (p.father_name, p.father_occupation) if x)),
+        _row("Mother", " · ".join(x for x in (p.mother_name, p.mother_occupation) if x)),
+        _row("Annual family income", None if p.family_income is None else f"₹ {p.family_income:,}"),
         _row("Profile completion", f"{p.completion}%"), "</table>",
     ]
     out.append("<h2>Education</h2>")

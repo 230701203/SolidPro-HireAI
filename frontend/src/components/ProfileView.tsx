@@ -38,6 +38,15 @@ export default function ProfileView({ p }: { p: Profile }) {
       </Card>
 
       <Card className="p-5">
+        <h2 className="mb-3 font-semibold text-slate-900">Family details</h2>
+        <dl className="grid grid-cols-[9rem_1fr] gap-x-4 gap-y-2 text-sm">
+          <Row label="Father">{[p.father_name, p.father_occupation].filter(Boolean).join(" · ")}</Row>
+          <Row label="Mother">{[p.mother_name, p.mother_occupation].filter(Boolean).join(" · ")}</Row>
+          <Row label="Family income">{p.family_income != null ? `₹ ${p.family_income.toLocaleString("en-IN")} per year` : null}</Row>
+        </dl>
+      </Card>
+
+      <Card className="p-5">
         <h2 className="mb-3 font-semibold text-slate-900">Education</h2>
         {p.education.length === 0 ? <p className="text-sm text-slate-500">None provided.</p> : (
           <ul className="space-y-3">

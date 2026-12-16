@@ -66,3 +66,25 @@ describe("School-level details on the profile (existing accounts)", () => {
     expect(edu.find((e) => e.degree === "Diploma")?.department).toBe("Mechanical");
   });
 });
+
+describe("Family details on the profile", () => {
+  it("saves parents' names, occupations and family income, and they are optional", async () => {
+    const put = vi.spyOn(api, "put").mockResolvedValue({ data: {} });
+    open(full([degree, school(2, "10th"), school(3, "12th")]));
+    await userEvent.type(await screen.findByLabelText("Father's name"), "Rajan Kumar");
+    await userEvent.type(screen.getByLabelText("Father's occupation"), "Engineer");
+    await userEvent.type(screen.getByLabelText("Mother's name"), "Meena K.");
+    await userEvent.type(screen.getByLabelText("Annual family income (₹)"), "450000");
+    await userEvent.click(screen.getAllByRole("button", { name: /^Save/ })[0]);
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+    expect(put.mock.calls[0][1]).toMatchObject({ father_name: "Rajan Kumar", father_occupation: "Engineer", mother_name: "Meena K.", mother_occupation: null, family_income: 450000 });
+  });
+  it("rejects a non-numeric income", async () => {
+    const put = vi.spyOn(api, "put").mockResolvedValue({ data: {} });
+    open(full([degree, school(2, "10th"), school(3, "12th")]));
+    await userEvent.type(await screen.findByLabelText("Annual family income (₹)"), "4.5 lakh");
+    await userEvent.click(screen.getAllByRole("button", { name: /^Save/ })[0]);
+    expect(await screen.findByText(/whole number/)).toBeInTheDocument();
+    expect(put).not.toHaveBeenCalled();
+  });
+});
