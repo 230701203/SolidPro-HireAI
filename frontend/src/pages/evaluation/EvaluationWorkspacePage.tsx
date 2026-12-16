@@ -57,7 +57,7 @@ export default function EvaluationWorkspacePage() {
         <span className="text-sm text-slate-600">{open.length === 0 ? "Everything is scored" : `${open.length} of ${all.length} still need a score`}</span>
         <span className="ml-auto flex flex-wrap items-center gap-2 text-sm">
           <span className="text-slate-600">Reviewer: <strong className="text-slate-900">{e.reviewer_name ?? "nobody yet"}</strong></span>
-          {!final && !e.reviewer_id && <Button size="sm" variant="secondary" onClick={() => assign(user!.id, "Added to your queue.")}>Take</Button>}
+          {!final && !e.reviewer_id && <Button size="sm" variant="secondary" title="Claim this review so others know you are on it" onClick={() => assign(user!.id, "You are now the reviewer.")}>Take this review</Button>}
           {!final && mine && <Button size="sm" variant="ghost" onClick={() => assign(null, "Returned to the queue.")}>Give back</Button>}
           {!final && isAdmin && reviewers.data && (
             <Select aria-label="Assign reviewer" className="w-44" value={e.reviewer_id ?? ""} onChange={(ev) => assign(ev.target.value ? Number(ev.target.value) : null, "Reviewer updated.")}>
