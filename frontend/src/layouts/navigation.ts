@@ -62,7 +62,6 @@ export const ACCOUNT_LINKS: Record<Role, { to: string; label: string; icon: Luci
 export const NAV: Record<Role, NavItem[]> = {
   admin: [
     { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-    { to: "/calendar", label: "Calendar", icon: CalendarDays },
     { to: "/openings", label: "Job Openings", icon: Briefcase, group: "Hiring" },
     { to: "/applications", label: "Applications", icon: FileText, group: "Hiring" },
     { to: "/referrals", label: "Referrals", icon: Share2, group: "Hiring" },
@@ -80,7 +79,6 @@ export const NAV: Record<Role, NavItem[]> = {
   ],
   employee: [
     { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-    { to: "/calendar", label: "Calendar", icon: CalendarDays },
     { to: "/openings", label: "My Assigned Openings", icon: Briefcase, group: "Hiring" },
     { to: "/applications", label: "Applications", icon: FileText, permission: "review_applications", group: "Hiring" },
     { to: "/referrals", label: "Referrals", icon: Share2, group: "Hiring" },
@@ -95,7 +93,6 @@ export const NAV: Record<Role, NavItem[]> = {
   ],
   applicant: [
     { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-    { to: "/calendar", label: "Calendar", icon: CalendarDays },
     { to: "/jobs", label: "Browse Jobs", icon: Search, group: "My Applications" },
     { to: "/my-applications", label: "My Applications", icon: FileText, group: "My Applications" },
     { to: "/my-tests", label: "My Tests", icon: PenLine, group: "My Assessments" },
@@ -111,3 +108,6 @@ export const NAV: Record<Role, NavItem[]> = {
 export function itemMatches(item: NavItem, pathname: string): boolean {
   return [item.to, ...(item.also ?? [])].some((p) => pathname === p || pathname.startsWith(p + "/"));
 }
+
+/** Calendar is an icon at the bottom of the sidebar, not a menu item; it keeps a title and its own page. */
+export const CALENDAR_LINK: NavItem = { to: "/calendar", label: "Calendar", icon: CalendarDays };

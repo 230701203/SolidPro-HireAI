@@ -11,7 +11,7 @@ export const OPEN_CHAT_EVENT = "open-chat";
 const roleLabel = (r: string) => (r === "admin" ? "Admin" : r === "employee" ? "Employee" : "Applicant");
 
 /** The chat icon next to the bell. It opens a floating panel: conversations, a "new chat" picker, and the thread. */
-export function ChatButton() {
+export function ChatButton({ variant = "bar", collapsed = false }: { variant?: "bar" | "sidebar"; collapsed?: boolean }) {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<{ kind: "list" } | { kind: "new" } | { kind: "thread"; person: ChatPerson; id: number | null }>({ kind: "list" });
   const ref = useRef<HTMLDivElement>(null);
@@ -41,12 +41,12 @@ export function ChatButton() {
     <div ref={ref} className="relative">
       <button type="button" onClick={() => { setOpen((v) => !v); setView({ kind: "list" }); void qc.invalidateQueries({ queryKey: ["chat"] }); }}
         aria-label={`Messages${count ? `, ${count} unread` : ""}`} aria-expanded={open}
-        className="relative flex size-10 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100">
+        className={`relative flex size-10 items-center justify-center rounded-xl ${variant === "sidebar" ? "text-white/80 hover:bg-white/10 hover:text-white" : "text-slate-600 hover:bg-slate-100"}`}>
         <MessageCircle className="size-5" />
         {!!count && <span className="absolute -right-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-semibold leading-4 text-white">{count > 99 ? "99+" : count}</span>}
       </button>
       {open && (
-        <div role="dialog" aria-label="Messages" className="fixed inset-x-2 top-16 z-50 flex h-[min(32rem,80vh)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-[26rem]">
+        <div role="dialog" aria-label="Messages" className={`fixed z-50 flex h-[min(32rem,80vh)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-xl ${variant === "sidebar" ? `inset-x-2 bottom-20 sm:inset-x-auto sm:bottom-4 sm:w-[26rem] ${collapsed ? "sm:left-[96px]" : "sm:left-[17rem]"}` : "inset-x-2 top-16 sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-[26rem]"}`}>
           {view.kind === "list" && <ConversationList onNew={() => setView({ kind: "new" })} onOpen={(c) => setView({ kind: "thread", person: c.other, id: c.id })} />}
           {view.kind === "new" && <NewChat onBack={() => setView({ kind: "list" })} onPick={(p) => setView({ kind: "thread", person: p, id: null })} />}
           {view.kind === "thread" && <Thread key={view.person.user_id} person={view.person} initialId={view.id} onBack={() => setView({ kind: "list" })} />}

@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { WifiOff } from "lucide-react";
 import type { Role } from "@/types";
-import { NAV, itemMatches } from "@/layouts/navigation";
+import { CALENDAR_LINK, NAV, itemMatches } from "@/layouts/navigation";
 
 /** Browser tab title = the current section ("Test Schedules · Solid HIRE"), so several open tabs can be told apart. */
 export function usePageTitle(role: Role | undefined, pathname: string) {
   useEffect(() => {
-    const item = role ? NAV[role]?.find((i) => itemMatches(i, pathname)) : undefined;
+    const item = role ? [...(NAV[role] ?? []), CALENDAR_LINK].find((i) => itemMatches(i, pathname)) : undefined;
     document.title = item ? `${item.label} · Solid HIRE` : "Solid HIRE";
   }, [role, pathname]);
 }

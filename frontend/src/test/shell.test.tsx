@@ -54,4 +54,15 @@ describe("app shell", () => {
     expect(screen.getByRole("button", { name: "Account menu" })).toHaveTextContent("DK");
     expect(within(screen.getByTestId("sidebar-user")).getByText("d@solidpro.com")).toBeInTheDocument();
   });
+
+  it("puts dark mode, calendar and chat as icons by the name at the bottom left, not in the menu or top bar", () => {
+    wrap("/calendar");
+    const box = screen.getByTestId("sidebar-user");
+    expect(within(box).getByRole("switch", { name: "Dark mode" })).toBeInTheDocument();
+    expect(within(box).getByRole("link", { name: "Calendar" })).toHaveAttribute("aria-current", "page");
+    expect(within(box).getByRole("button", { name: /Messages/ })).toBeInTheDocument();
+    expect(within(screen.getByRole("navigation", { name: "Main" })).queryByRole("link", { name: /Calendar/ })).toBeNull();
+    expect(screen.getAllByRole("switch", { name: "Dark mode" })).toHaveLength(1);
+    expect(screen.getByTestId("page-title")).toHaveTextContent("Calendar");
+  });
 });
