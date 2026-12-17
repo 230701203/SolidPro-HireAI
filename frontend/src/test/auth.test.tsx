@@ -223,8 +223,8 @@ describe("registration form", () => {
     expect(await screen.findAllByText("Looks good")).not.toHaveLength(0);
     expect(screen.getByText("8 / 60")).toBeInTheDocument();
     const email = screen.getByLabelText("Email address");
-    await userEvent.type(email, "12345@gmail.com");
-    expect(await screen.findByText(/must contain at least one letter/)).toBeInTheDocument();
+    await userEvent.type(email, "230701203@rajalakshmi.edu.in"); // college ids are all digits
+    expect(screen.queryByText(/at least one letter/)).not.toBeInTheDocument();
     await userEvent.clear(email);
     await userEvent.type(email, "jane@gmail");
     expect(await screen.findByText(/must look like company.com/)).toBeInTheDocument();

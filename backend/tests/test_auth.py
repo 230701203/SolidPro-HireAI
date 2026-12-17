@@ -273,9 +273,13 @@ import pytest  # noqa: E402
 from app.core import security  # noqa: E402
 
 
+def test_all_digit_college_ids_are_accepted():
+    assert security.validate_email_quality("230701203@rajalakshmi.edu.in") == "230701203@rajalakshmi.edu.in"
+
+
 @pytest.mark.parametrize("email", [
     "plainaddress", "a@b", "name@.com", "name@domain..com", "na me@domain.com", "..x@domain.com", ".x@domain.com", "x.@domain.com",
-    "12345@domain.com", "name@domain.c", "name@domain.123", "name@-domain.com", "@domain.com", "name@@domain.com", "a" * 65 + "@domain.com",
+    "name@domain.c", "name@domain.123", "name@-domain.com", "@domain.com", "name@@domain.com", "a" * 65 + "@domain.com",
     "name@" + "a" * 250 + ".com",
 ])
 def test_meaningless_emails_are_rejected(email):
@@ -317,7 +321,7 @@ def test_password_may_not_contain_email_name():
 
 def test_register_endpoint_enforces_the_new_rules(client):
     ok = dict(full_name="Priya Raman", email="priya.raman@example.org", password="Kd8#vLm2Qx9z", mobile="+919876543210", accept_terms=True, education=REGISTRATION_EDUCATION)
-    for override in ({"full_name": "Priya123"}, {"email": "12345@example.org"}, {"password": "NoSymbol1234Ab"}, {"password": "Priya.raman#2026X"}):
+    for override in ({"full_name": "Priya123"}, {"password": "NoSymbol1234Ab"}, {"password": "Priya.raman#2026X"}):
         r = client.post("/api/auth/register", json={**ok, **override})
         assert r.status_code == 422, override
     assert client.post("/api/auth/register", json=ok).status_code in (200, 201)
