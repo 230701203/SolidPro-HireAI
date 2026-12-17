@@ -53,8 +53,6 @@ def validate_email_quality(email: str) -> str:
         raise ValueError(f"The part before @ must be 1 to {EMAIL_LOCAL_MAX} characters")
     if ".." in local or not _EMAIL_LOCAL_RE.match(local):
         raise ValueError("The part before @ may only use letters, numbers and . _ % + - (no leading, trailing or double dots)")
-    if not re.search(r"[A-Za-z]", local):
-        raise ValueError("The part before @ must contain at least one letter")
     labels = domain.split(".")
     if len(labels) < 2 or any(not lab or len(lab) > 63 or not _DOMAIN_LABEL_RE.match(lab) for lab in labels):
         raise ValueError("The domain after @ must look like company.com")

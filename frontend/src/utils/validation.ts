@@ -22,7 +22,6 @@ export function emailProblem(raw: string): string | null {
   if (local.length > LIMITS.emailLocalMax) return `The part before @ must be at most ${LIMITS.emailLocalMax} characters`;
   if (local.includes("..") || !/^[A-Za-z0-9](?:[A-Za-z0-9._%+-]*[A-Za-z0-9])?$/.test(local))
     return "Before @ use only letters, numbers and . _ % + - (no leading, trailing or double dots)";
-  if (!/[A-Za-z]/.test(local)) return "The part before @ must contain at least one letter";
   const labels = domain.split(".");
   if (labels.length < 2 || labels.some((l) => !l || l.length > 63 || !/^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$/.test(l))) return "The domain after @ must look like company.com";
   if (!/^[A-Za-z]{2,24}$/.test(labels[labels.length - 1])) return "The domain must end with an extension such as .com or .in";
