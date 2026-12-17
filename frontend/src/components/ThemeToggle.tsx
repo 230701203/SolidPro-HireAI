@@ -13,7 +13,7 @@ function initial(): boolean {
 }
 
 /** Light/dark switch. The choice is remembered in this browser; until it is made, the system setting is followed. */
-export default function ThemeToggle({ className = "" }: { className?: string }) {
+export default function ThemeToggle({ className = "", variant = "bar" }: { className?: string; variant?: "bar" | "sidebar" }) {
   const [dark, setDark] = useState(initial);
 
   useEffect(() => {
@@ -28,7 +28,7 @@ export default function ThemeToggle({ className = "" }: { className?: string }) 
 
   return (
     <button type="button" role="switch" aria-checked={dark} aria-label="Dark mode" title={dark ? "Switch to light mode" : "Switch to dark mode"} onClick={flip}
-      className={`flex size-10 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 ${className}`}>
+      className={`flex size-10 items-center justify-center rounded-xl ${variant === "sidebar" ? "text-white/80 hover:bg-white/10 hover:text-white" : "text-slate-600 hover:bg-slate-100"} ${className}`}>
       {dark ? <Sun className="size-5" aria-hidden /> : <Moon className="size-5" aria-hidden />}
     </button>
   );

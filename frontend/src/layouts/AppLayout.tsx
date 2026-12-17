@@ -10,6 +10,7 @@ import {
   Menu,
   X,
   ArrowLeft,
+  CalendarDays,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { ChatButton } from "@/components/ChatCenter";
@@ -17,7 +18,7 @@ import { NotificationBell, NotificationPopups } from "@/components/NotificationC
 import { api } from "@/services/api";
 import ThemeToggle from "@/components/ThemeToggle";
 import { clearReferral, readReferral } from "@/utils/referral";
-import { ACCOUNT_LINKS, GROUP_ICONS, NAV, itemMatches, type NavItem } from "./navigation";
+import { ACCOUNT_LINKS, CALENDAR_LINK, GROUP_ICONS, NAV, itemMatches, type NavItem } from "./navigation";
 import { RoleBadge } from "@/components/ui";
 import { OfflineBanner, SkipLink, usePageTitle, useScrollTopOnNavigate } from "@/components/PageChrome";
 
@@ -81,10 +82,23 @@ function DateTimeDisplay() {
 
 function SidebarUser({ collapsed = false }: { collapsed?: boolean }) {
   const { user } = useAuth();
+  const { pathname } = useLocation();
   if (!user) return null;
   const initials = user.full_name.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
+  const onCalendar = pathname === "/calendar" || pathname.startsWith("/calendar/");
+  const tools = (
+    <div className={collapsed ? "flex flex-col items-center gap-1" : "flex items-center justify-around"} role="group" aria-label="Quick tools">
+      <ThemeToggle variant="sidebar" />
+      <NavLink to="/calendar" aria-label="Calendar" title="Calendar" aria-current={onCalendar ? "page" : undefined}
+        className={`flex size-10 items-center justify-center rounded-xl ${onCalendar ? "bg-white/15 text-white" : "text-white/80 hover:bg-white/10 hover:text-white"}`}>
+        <CalendarDays className="size-5" aria-hidden />
+      </NavLink>
+      <ChatButton variant="sidebar" collapsed={collapsed} />
+    </div>
+  );
   return (
-    <div className="shrink-0 border-t border-white/10 p-3" data-testid="sidebar-user">
+    <div className="shrink-0 space-y-2 border-t border-white/10 p-3" data-testid="sidebar-user">
+      {tools}
       <div className={`flex items-center gap-3 rounded-xl bg-white/10 ${collapsed ? "justify-center p-2" : "px-3 py-2.5"}`} title={collapsed ? `${user.full_name} (${user.email})` : undefined}>
         <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/20 text-xs font-semibold text-white">{initials}</span>
         {!collapsed && (
@@ -317,7 +331,7 @@ export default function AppLayout() {
   );
 
   const sections = toSections(items);
-  const title = pageTitle(location.pathname, [...items, ...ACCOUNT_LINKS[user.role].map((l) => ({ ...l }))]);
+  const title = pageTitle(location.pathname, [...items, CALENDAR_LINK, ...ACCOUNT_LINKS[user.role].map((l) => ({ ...l }))]);
 
   const renderNav = (rail: boolean) => (
     <nav className={`flex-1 overflow-y-auto py-4 ${rail ? "flex flex-col items-center gap-1 px-2" : "space-y-1 px-3"}`} aria-label="Main">
@@ -400,8 +414,6 @@ export default function AppLayout() {
           <div className="flex-1" />
 
           <DateTimeDisplay />
-          <ThemeToggle />
-          <ChatButton />
           <NotificationBell />
           <ProfileMenu />
         </header>
