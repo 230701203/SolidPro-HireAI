@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { FileUp } from "lucide-react";
 import { api, errorMessage } from "@/services/api";
 import { Alert, Badge, Button, Card, EmptyState, ErrorState, Field, Modal, PageHeader, Pagination, Select, Spinner, TableWrap, TextInput, td, th } from "@/components/ui";
 import { useToast } from "@/components/Toast";
@@ -16,6 +17,7 @@ function UploadDialog({ open, onClose }: { open: boolean; onClose: () => void })
   const [openingId, setOpeningId] = useState("");
   const [name, setName] = useState("");
   const [files, setFiles] = useState<File[]>([]);
+  const fileInput = useRef<HTMLInputElement>(null);
   const [rejected, setRejected] = useState<BulkCreated["rejected"]>([]);
   const openings = useQuery({ queryKey: ["openings-for-bulk"], enabled: open, queryFn: async () => (await api.get<Page<OpeningListItem>>("/job-openings", { params: { page_size: 100 } })).data });
   const upload = useMutation({
@@ -51,9 +53,12 @@ function UploadDialog({ open, onClose }: { open: boolean; onClose: () => void })
         </Field>
         <Field label="Batch name (optional)" htmlFor="bulk-name"><TextInput id="bulk-name" value={name} maxLength={150} onChange={(e) => setName(e.target.value)} placeholder="e.g. Campus drive, Nov 2026" /></Field>
         <Field required label="Resumes (PDF or DOCX)" htmlFor="bulk-files" hint={`Up to ${MAX_FILES} files per batch, 5 MB each by default.`} error={tooMany ? `Choose at most ${MAX_FILES} files.` : undefined}>
-          <input id="bulk-files" type="file" multiple accept=".pdf,.docx" onChange={(e) => setFiles(Array.from(e.target.files ?? []))} className="block w-full text-sm" />
+          <input ref={fileInput} id="bulk-files" type="file" multiple accept=".pdf,.docx" onChange={(e) => setFiles(Array.from(e.target.files ?? []))} className="sr-only" />
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="button" variant="secondary" onClick={() => fileInput.current?.click()}><FileUp className="size-4" /> {files.length > 0 ? "Choose different files" : "Choose files"}</Button>
+            <span className="text-sm text-slate-600">{files.length === 0 ? "No files chosen" : files.length === 1 ? files[0].name : `${files.length} files chosen`}</span>
+          </div>
         </Field>
-        {files.length > 0 && <p className="text-sm text-slate-600">{files.length} file(s) selected.</p>}
         {rejected.length > 0 && <Alert kind="warning">{rejected.map((r) => `${r.filename}: ${r.reason}`).join(" · ")}</Alert>}
       </form>
     </Modal>

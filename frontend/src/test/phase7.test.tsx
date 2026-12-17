@@ -41,6 +41,16 @@ describe("bulk screening", () => {
     expect(screen.getByText(/Complete · 2\/2/)).toBeInTheDocument();
   });
 
+  it("uses a Choose files button, then shows how many files were picked", async () => {
+    vi.spyOn(api, "get").mockResolvedValue({ data: page([batch]) });
+    wrap("/bulk", "/bulk", <BulkBatchesPage />);
+    await userEvent.click(await screen.findByRole("button", { name: /Upload resumes|New batch|Bulk upload/ }));
+    expect(screen.getByRole("button", { name: /Choose files/ })).toBeInTheDocument();
+    expect(screen.getByText("No files chosen")).toBeInTheDocument();
+    await userEvent.upload(document.getElementById("bulk-files") as HTMLInputElement, [new File(["a"], "a.pdf", { type: "application/pdf" }), new File(["b"], "b.pdf", { type: "application/pdf" })]);
+    expect(await screen.findByText("2 files chosen")).toBeInTheDocument();
+  });
+
   it("shows ranked items, duplicate flags, an advisory notice, and saves a triage label", async () => {
     const put = vi.spyOn(api, "put").mockResolvedValue({ data: item() });
     vi.spyOn(api, "get").mockImplementation(async (url: string) => {
