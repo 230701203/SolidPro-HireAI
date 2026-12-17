@@ -55,3 +55,11 @@ describe("Redo test", () => {
     expect(screen.getByRole("link", { name: "the earlier test" })).toHaveAttribute("href", "/schedules/9");
   });
 });
+
+describe("Open evaluation", () => {
+  it("opens the Test Evaluation workspace, not the results page", async () => {
+    vi.spyOn(api, "get").mockResolvedValue({ data: sched({ evaluation_id: 33, attempt: { status: "submitted", submitted_at: "2026-11-20T10:00:00Z", submit_reason: "manual", started_at: "2026-11-20T09:00:00Z", deadline_at: "2026-11-20T09:45:00Z", answered: 5, total_questions: 5, recordings: 0 } }) });
+    wrap(<ScheduleDetailPage />);
+    expect((await screen.findByRole("link", { name: "Open evaluation" })).getAttribute("href")).toBe("/evaluation/33");
+  });
+});
