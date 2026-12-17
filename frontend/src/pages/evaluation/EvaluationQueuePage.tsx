@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useUrlPage, useUrlState, useResetPage } from "@/hooks/useUrlState";
 import { api, errorMessage } from "@/services/api";
@@ -34,15 +34,16 @@ export default function EvaluationQueuePage() {
   if (tab === "approved") params.status = "final";
   const { data, isLoading, error, refetch } = useQuery({ queryKey: ["evaluations", "queue", tab, page], queryFn: async () => (await api.get<Page<EvalListItem>>("/evaluations", { params })).data });
 
+  const navigate = useNavigate();
   const take = useMutation({
     mutationFn: async (id: number) => api.post(`/evaluations/${id}/assign`, { user_id: user?.id }),
-    onSuccess: () => { toast.success("Added to your queue."); void qc.invalidateQueries({ queryKey: ["evaluations"] }); void qc.invalidateQueries({ queryKey: ["evaluation-queue"] }); },
-    onError: (e) => toast.error(errorMessage(e)),
+    onSuccess: (_r, id) => { toast.success("Added to your queue."); void qc.invalidateQueries({ queryKey: ["evaluations"] }); void qc.invalidateQueries({ queryKey: ["evaluation-queue"] }); navigate(`/evaluation/${id}`); },
+    onError: (e) => { toast.error(errorMessage(e)); void qc.invalidateQueries({ queryKey: ["evaluations"] }); void qc.invalidateQueries({ queryKey: ["evaluation-queue"] }); },
   });
 
   return (
     <>
-      <PageHeader title="Test Evaluation" description="Review submitted assessments: take a result, score what needs a person, then approve it. Scores are advisory; people decide." />
+      <PageHeader title="Test Evaluation" description="Review submitted assessments: use Take and review to claim a result as yours and open it, score what needs a person, then approve it. Scores are advisory; people decide." />
       <div role="tablist" aria-label="Review queue" className="mb-4 flex flex-wrap gap-2">
         {TABS.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} type="button" onClick={() => setTab(t.id)}
@@ -70,7 +71,7 @@ export default function EvaluationQueuePage() {
                       <td className={td}>{r.reviewer_name ? (mine ? <Badge tone="blue">You</Badge> : r.reviewer_name) : <span className="text-slate-400">—</span>}</td>
                       <td className={`${td} text-right`}>
                         {r.status === "final" ? <Link to={`/results/${r.id}`} className="text-sm text-brand-700 hover:underline">View result</Link>
-                          : !r.reviewer_id ? <Button size="sm" variant="secondary" loading={take.isPending && take.variables === r.id} onClick={() => take.mutate(r.id)}>Take</Button>
+                          : !r.reviewer_id ? <Button size="sm" variant="secondary" loading={take.isPending && take.variables === r.id} title="Add this result to your queue and open it for scoring" onClick={() => take.mutate(r.id)}>Take and review</Button>
                           : <Link to={`/evaluation/${r.id}`} className="text-sm font-medium text-brand-700 hover:underline">{mine ? "Continue review" : "Open"}</Link>}
                       </td>
                     </tr>

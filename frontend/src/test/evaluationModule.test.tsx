@@ -20,8 +20,8 @@ const item = (id: number, position: number, final: number | null) => ({ id, ques
 const detail = (o = {}) => ({ ...row(), candidate_email: "j@x.com", assessment_title: "Python test", assessment_is_mock: false, duration_minutes: 30, time_taken_seconds: 600, summary: null, sections: [], overrides: [], comments: [], blockers: ["1 item(s) still need a score."], can_edit: true, speech_provider: null, speech_is_mock: false, applicant_feedback: null, finalized_at: null, released_at: null, monitoring: null, candidate_feedback: null,
   groups: [{ kind: "mcq", title: "MCQ", items: [item(1, 1, 0), item(2, 2, null), item(3, 3, null)] }], ...o });
 
-const wrap = (el: React.ReactElement, path: string, route: string) => render(
-  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={[path]}><ToastProvider><Routes><Route path={route} element={el} /></Routes></ToastProvider></MemoryRouter></QueryClientProvider>,
+const wrap = (el: React.ReactElement, path: string, route: string, workspace?: React.ReactElement) => render(
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={[path]}><ToastProvider><Routes><Route path={route} element={el} />{workspace && <Route path="/evaluation/:id" element={workspace} />}</Routes></ToastProvider></MemoryRouter></QueryClientProvider>,
 );
 afterEach(() => { vi.restoreAllMocks(); role = "admin"; });
 
@@ -29,12 +29,13 @@ describe("Test Evaluation queue", () => {
   it("shows tab counts and lets a reviewer take an unassigned result", async () => {
     const get = vi.spyOn(api, "get").mockImplementation(async (url: string) => (url.endsWith("/queue-summary") ? { data: { unassigned: 4, mine: 1, in_review: 5, approved: 2 } } : { data: page([row()]) }) as never);
     const post = vi.spyOn(api, "post").mockResolvedValue({ data: {} } as never);
-    wrap(<EvaluationQueuePage />, "/evaluation", "/evaluation");
+    wrap(<EvaluationQueuePage />, "/evaluation", "/evaluation", <div>Opened workspace</div>);
     expect(await screen.findByRole("tab", { name: /Unassigned\s*4/ })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("tab", { name: /My queue\s*1/ })).toBeInTheDocument();
-    await userEvent.click(await screen.findByRole("button", { name: "Take" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Take and review" }));
     await waitFor(() => expect(post).toHaveBeenCalledWith("/evaluations/5/assign", { user_id: 1 }));
     expect(get).toHaveBeenCalledWith("/evaluations", { params: expect.objectContaining({ status: "draft", reviewer: "none" }) });
+    expect(await screen.findByText("Opened workspace")).toBeInTheDocument(); // taking a result goes straight into reviewing it
   });
 
   it("opens on My queue for employees and queries only their results", async () => {
